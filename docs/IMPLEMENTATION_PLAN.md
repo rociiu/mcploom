@@ -1,0 +1,132 @@
+# Implementation Plan
+
+Status as of the initial commit. The original 10-feature spec is ~95% complete
+(Features 1–7, 9, 10 done and tested; Feature 8 partial — `ToolInvocation`
+analytics work, `AuditLog` does not). This plan sequences the work to close the
+remaining spec gaps, harden for production, and then advance the roadmap.
+
+Effort key: **S** ≈ <½ day, **M** ≈ 1–2 days, **L** ≈ 3–5 days.
+
+---
+
+## Milestone A — Finish the 0.1 spec (do first)
+
+Goal: every delivered feature is complete and resources have a full lifecycle.
+
+### A1. Audit logging — completes Feature 8 · **M**
+- `store`: `InsertAuditLog(ctx, AuditLog)` and `ListAuditLogs(ctx, workspaceID, limit, offset)`.
+- Emit events from handlers (best-effort, never blocking): integration created,
+  spec imported, auth configured, tool enabled/disabled/renamed, endpoint
+  toggled, workspace/member changes. Put the emit in one helper:
+  `s.audit(c, action, target, metadata)`.
+- `GET /api/v1/workspaces/:workspaceID/audit-logs` (paginated).
+- Frontend: an "Activity" card on Settings (or a new tab).
+- **Acceptance:** importing a spec writes an audit row; integration test asserts it.
+
+### A2. Resource lifecycle / DELETE · **M**
+- `store`: `DeleteIntegration` (FK-cascades its tools + auth profile),
+  `DeleteTool`, optionally `DeleteWorkspace` (owner-only). All workspace-scoped.
+- Routes: `DELETE .../integrations/:id`, `DELETE .../tools/:id`. Call
+  `runtime.Invalidate(workspaceID)` after.
+- Frontend: delete buttons with a confirm dialog on integrations + tool rows.
+- **Acceptance:** deleting an integration removes its tools; a cross-tenant
+  delete returns 404; new integration test covers it.
+
+### A3. MCP endpoint enable/disable — completes "Publish" · **S**
+- `store`: `SetEndpointEnabled(ctx, workspaceID, bool)`.
+- `PATCH .../endpoint { "enabled": false }`; `runtime.Invalidate` on change.
+- Wire the Settings toggle (currently display-only).
+- **Acceptance:** disabling makes `/mcp/:slug` return 403 (already enforced in
+  `handleMCP`); toggling round-trips.
+
+---
+
+## Milestone B — Production hardening
+
+### B1. Graceful shutdown · **S**
+- `Server.Run` should own an `*http.Server`; on SIGINT/SIGTERM call
+  `srv.Shutdown(ctx)` with a timeout, then `store.Close()`. Replace the
+  `os.Exit(0)` in `apps/api/main.go`.
+- **Acceptance:** SIGTERM drains in-flight requests before exit.
+
+### B2. Rate limiting (wire Redis at last) · **M**
+- New `internal/ratelimit` package: token-bucket/fixed-window backed by
+  `go-redis`, with an in-memory fallback when Redis is unreachable (so the
+  self-hosted single-node case needs no Redis).
+- Middleware: per-workspace limit on `/mcp/:slug`, per-IP limit on
+  `/auth/*`. Config: `CONDUIT_RATELIMIT_*`.
+- **Acceptance:** exceeding the limit returns 429; unit test with the in-memory
+  backend; documented in `docs/`.
+
+### B3. SSRF guard for spec fetch · **S**
+- In `handlers_integrations.fetchSpec`, resolve the host and reject
+  private/loopback/link-local/metadata ranges (169.254.0.0/16, 10/8, etc.).
+  Add an optional allowlist for the managed edition. Apply the same policy to
+  the executor behind a config flag.
+- **Acceptance:** fetching `http://169.254.169.254/...` is rejected; test covers
+  the IP classifier.
+
+### B4. CI · **S**
+- `.github/workflows/ci.yml`: `gofmt -l` check, `go vet`, `go test` with a
+  Postgres service (`CONDUIT_TEST_DATABASE_URL`), and `apps/web` typecheck +
+  build. Cache Go and npm.
+- **Acceptance:** workflow is green on a clean checkout.
+
+---
+
+## Milestone C — Security on the MCP surface + multi-user
+
+### C1. Per-endpoint MCP authentication (ROADMAP 0.2.x) · **M**
+- Issue hashed API keys per `mcp_endpoint`; require `Authorization` (or a query
+  token) on `/mcp/:slug`; manage (create/revoke) in the dashboard. Keep an
+  "open" mode for trusted self-hosted setups.
+- **Acceptance:** missing/invalid key → 401; valid key works; keys are stored
+  hashed, shown once.
+
+### C2. Team management / RBAC · **L**
+- Invite members by email, accept flow, enforce the existing
+  `owner|admin|member` roles on destructive ops (delete workspace = owner only).
+- **Acceptance:** a `member` cannot delete the workspace or rotate endpoint keys.
+
+---
+
+## Milestone D — Frontend completeness & polish
+
+- **D1 · S** — Real `/pricing` and `/docs` routes (spec lists them; today they're
+  homepage anchors). `/docs` can render the Markdown in `docs/`.
+- **D2 · M** — Tests: Vitest + React Testing Library for `lib/api.ts` and key
+  components; a Playwright smoke test of the login→import→run flow (optional).
+- **D3 · M** — UX: toasts for mutations, consistent loading/empty/error states,
+  optimistic tool toggle, responsive mobile sidebar, schema-driven argument forms
+  in the Playground (render inputs from `input_schema` instead of raw JSON).
+
+---
+
+## Milestone E — Roadmap / scale
+
+- **E1 · S** — Pagination on list endpoints (`tools`, `integrations`, `audit-logs`,
+  invocations) with `limit`/`offset` or keyset.
+- **E2 · L** — **GraphQL → MCP** connector: implement `connector.Parser` for
+  GraphQL SDL to prove the extension seam end-to-end (storage/runtime/dashboard
+  unchanged). This is the highest-signal roadmap item.
+- **E3 · M** — Observability: OpenTelemetry tracing through the gateway +
+  Prometheus metrics (`/metrics`); structured request logging already exists.
+- **E4 · M (optional)** — Migrate the hand-written pgx layer to **sqlc** (the
+  original stack choice). Keep the repository interface stable so the runtime and
+  handlers are untouched; this is polish, not a functional gain.
+
+---
+
+## Recommended next sprint
+
+**A1 + A2 + A3 + B1 + B4.** This finishes the original spec (audit logging,
+lifecycle, publish control), makes shutdown safe, and adds CI to lock in quality
+— a clean, shippable `0.1.1`. Tackle B2/B3 (rate limit + SSRF) and C1 (MCP
+endpoint auth) next as the `0.2.0` security release.
+
+## Testing expectations for each item
+- Backend logic → table-driven unit tests; anything touching HTTP/store/runtime →
+  extend the integration suite (`internal/server/server_integration_test.go`).
+- Preserve the invariants in `AGENTS.md`: workspace scoping, secrets never
+  leaving the server, and `runtime.Invalidate` after any tool/auth/integration/
+  endpoint mutation. Keep `TestCrossTenantIsolation` and `TestEndToEndFlow` green.
