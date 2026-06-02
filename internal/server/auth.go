@@ -14,10 +14,10 @@ import (
 
 // ctxUserID is the gin context key under which the authenticated user id is
 // stored by requireAuth.
-const ctxUserID = "conduit_user_id"
+const ctxUserID = "mcploom_user_id"
 
 // ctxWorkspaceID is the gin context key for the validated workspace id.
-const ctxWorkspaceID = "conduit_workspace_id"
+const ctxWorkspaceID = "mcploom_workspace_id"
 
 // hashPassword returns a bcrypt hash of the plaintext password.
 func hashPassword(plain string) (string, error) {
@@ -37,7 +37,7 @@ func (s *Server) issueToken(userID uuid.UUID) (string, error) {
 		Subject:   userID.String(),
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(s.cfg.JWTTTL)),
-		Issuer:    "conduit",
+		Issuer:    "mcploom",
 	}
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return tok.SignedString([]byte(s.cfg.JWTSecret))

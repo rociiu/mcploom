@@ -1,5 +1,5 @@
 // Package connector defines the extension seam between an upstream "source"
-// (today: a REST API described by OpenAPI/Swagger) and Conduit's MCP runtime.
+// (today: a REST API described by OpenAPI/Swagger) and MCPLoom's MCP runtime.
 //
 // Every source type — REST now, GraphQL/gRPC/SOAP/Database/Webhook on the
 // roadmap — implements Parser to translate its native description into a
@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/conduithq/conduit/internal/domain"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 // ToolBlueprint is a source-agnostic description of a single callable tool.

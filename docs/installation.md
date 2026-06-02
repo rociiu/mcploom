@@ -1,6 +1,6 @@
 # Installation
 
-Conduit ships as a Docker stack (recommended) or as a Go binary + Next.js app
+MCPLoom ships as a Docker stack (recommended) or as a Go binary + Next.js app
 you run yourself.
 
 ## Option A — Docker (recommended)
@@ -8,10 +8,10 @@ you run yourself.
 Requirements: Docker + Docker Compose.
 
 ```bash
-git clone https://github.com/conduithq/conduit.git
-cd conduit
+git clone https://github.com/mcploom/mcploom.git
+cd mcploom
 cp .env.example .env
-make gen-key            # prints a key; paste into CONDUIT_MASTER_KEY in .env
+make gen-key            # prints a key; paste into MCPLOOM_MASTER_KEY in .env
 docker compose up --build
 ```
 
@@ -28,11 +28,11 @@ Requirements: Go 1.25+, Node 22+, PostgreSQL 14+, Redis (optional in 0.1.x).
 # 1. Configure
 cp .env.example .env
 export $(grep -v '^#' .env | xargs)
-export CONDUIT_MASTER_KEY=$(go run ./apps/api gen-key)
-export CONDUIT_DATABASE_URL="postgres://conduit:conduit@localhost:5432/conduit?sslmode=disable"
+export MCPLOOM_MASTER_KEY=$(go run ./apps/api gen-key)
+export MCPLOOM_DATABASE_URL="postgres://mcploom:mcploom@localhost:5432/mcploom?sslmode=disable"
 
 # 2. Create the database
-createdb conduit   # or: psql -c 'CREATE DATABASE conduit;'
+createdb mcploom   # or: psql -c 'CREATE DATABASE mcploom;'
 
 # 3. Run the API (migrations apply automatically on startup)
 go run ./apps/api
@@ -57,8 +57,8 @@ make migrate-down
 
 | Variable | Required | Notes |
 |----------|----------|-------|
-| `CONDUIT_MASTER_KEY` | **yes** | 32-byte AES key (hex/base64). `make gen-key`. |
-| `CONDUIT_JWT_SECRET` | prod | Required when `CONDUIT_ENV=production`. |
-| `CONDUIT_DATABASE_URL` | yes | Postgres DSN. |
+| `MCPLOOM_MASTER_KEY` | **yes** | 32-byte AES key (hex/base64). `make gen-key`. |
+| `MCPLOOM_JWT_SECRET` | prod | Required when `MCPLOOM_ENV=production`. |
+| `MCPLOOM_DATABASE_URL` | yes | Postgres DSN. |
 
 All variables and defaults are documented in [`.env.example`](../.env.example).

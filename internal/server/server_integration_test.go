@@ -11,18 +11,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/conduithq/conduit/internal/config"
-	"github.com/conduithq/conduit/internal/connector"
-	"github.com/conduithq/conduit/internal/mcp"
-	"github.com/conduithq/conduit/internal/openapi"
-	"github.com/conduithq/conduit/internal/secrets"
-	"github.com/conduithq/conduit/internal/store"
+	"github.com/mcploom/mcploom/internal/config"
+	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/openapi"
+	"github.com/mcploom/mcploom/internal/secrets"
+	"github.com/mcploom/mcploom/internal/store"
 )
 
-// testDatabaseURL is read from CONDUIT_TEST_DATABASE_URL. When unset the
+// testDatabaseURL is read from MCPLOOM_TEST_DATABASE_URL. When unset the
 // integration test is skipped so unit-test runs need no database.
 func testDatabaseURL() string {
-	if v := os.Getenv("CONDUIT_TEST_DATABASE_URL"); v != "" {
+	if v := os.Getenv("MCPLOOM_TEST_DATABASE_URL"); v != "" {
 		return v
 	}
 	return ""
@@ -34,7 +34,7 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 	t.Helper()
 	dsn := testDatabaseURL()
 	if dsn == "" {
-		t.Skip("set CONDUIT_TEST_DATABASE_URL to run integration tests")
+		t.Skip("set MCPLOOM_TEST_DATABASE_URL to run integration tests")
 	}
 
 	key, _ := secrets.GenerateKey()
@@ -52,7 +52,7 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 	for _, tbl := range []string{
 		"audit_logs", "tool_invocations", "tools", "auth_profiles",
 		"mcp_endpoints", "integrations", "workspace_members", "workspaces", "users",
-		"conduit_schema_migrations",
+		"mcploom_schema_migrations",
 	} {
 		_, _ = st.Pool().Exec(ctx, "DROP TABLE IF EXISTS "+tbl+" CASCADE")
 	}
@@ -62,7 +62,7 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 
 	cfg := &config.Config{
 		Env: "test", HTTPAddr: ":0", JWTSecret: "test-secret", JWTTTL: time.Hour,
-		PublicBaseURL: "http://conduit.test", CORSOrigins: []string{"*"},
+		PublicBaseURL: "http://mcploom.test", CORSOrigins: []string{"*"},
 		UpstreamTimeout: 10 * time.Second,
 	}
 	parsers := connector.NewRegistry()
@@ -110,7 +110,7 @@ func TestEndToEndFlow(t *testing.T) {
 	ts, cleanup := setupServer(t)
 	defer cleanup()
 
-	// A fake upstream REST API that Conduit will proxy to.
+	// A fake upstream REST API that MCPLoom will proxy to.
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer up-secret" {
 			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)

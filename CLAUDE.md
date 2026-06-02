@@ -6,7 +6,7 @@ and how to extend the system. This file adds only Claude Code–specific notes.
 
 ## TL;DR
 
-Conduit = REST API → hosted multi-tenant **MCP** endpoint. One Go process serves
+MCPLoom = REST API → hosted multi-tenant **MCP** endpoint. One Go process serves
 the dashboard API *and* every workspace's MCP endpoint. Go backend + Next.js 16
 frontend. Full details in `AGENTS.md`, `README.md`, and `docs/architecture.md`.
 
@@ -15,13 +15,13 @@ frontend. Full details in `AGENTS.md`, `README.md`, and `docs/architecture.md`.
 ```bash
 gofmt -w . && go vet ./... && make test     # backend (no DB)
 # touched HTTP/store/runtime? also:
-createdb conduit_test 2>/dev/null; \
-CONDUIT_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/conduit_test?sslmode=disable" go test ./... -count=1
+createdb mcploom_test 2>/dev/null; \
+MCPLOOM_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/mcploom_test?sslmode=disable" go test ./... -count=1
 # touched frontend?
 cd apps/web && npm run build
 ```
 
-A local Postgres is available in this environment; `conduit_test` is the scratch
+A local Postgres is available in this environment; `mcploom_test` is the scratch
 database the integration tests use (they drop/recreate the schema each run).
 
 ## Before you finish — checklist

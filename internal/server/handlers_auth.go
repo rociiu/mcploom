@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/conduithq/conduit/internal/store"
 	"github.com/gin-gonic/gin"
+	"github.com/mcploom/mcploom/internal/store"
 )
 
 type registerRequest struct {

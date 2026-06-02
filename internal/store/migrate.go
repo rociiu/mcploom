@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/conduithq/conduit/migrations"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mcploom/mcploom/migrations"
 )
 
 // migration is one parsed up-migration file.
@@ -21,13 +21,13 @@ type migration struct {
 
 // Migrate applies any embedded up-migrations that have not yet been applied.
 // It is safe to call on every startup and is idempotent. Each migration runs in
-// its own transaction; applied versions are tracked in conduit_schema_migrations.
+// its own transaction; applied versions are tracked in mcploom_schema_migrations.
 //
 // For out-of-band management, the same files work with the golang-migrate CLI;
 // the two trackers are independent, so pick one strategy per deployment.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err := pool.Exec(ctx, `
-		CREATE TABLE IF NOT EXISTS conduit_schema_migrations (
+		CREATE TABLE IF NOT EXISTS mcploom_schema_migrations (
 			version    BIGINT PRIMARY KEY,
 			name       TEXT NOT NULL,
 			applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -57,7 +57,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 }
 
 func appliedVersions(ctx context.Context, pool *pgxpool.Pool) (map[int64]bool, error) {
-	rows, err := pool.Query(ctx, `SELECT version FROM conduit_schema_migrations`)
+	rows, err := pool.Query(ctx, `SELECT version FROM mcploom_schema_migrations`)
 	if err != nil {
 		return nil, fmt.Errorf("store: read applied migrations: %w", err)
 	}
@@ -84,7 +84,7 @@ func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration) error {
 		return err
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO conduit_schema_migrations (version, name) VALUES ($1, $2)`,
+		`INSERT INTO mcploom_schema_migrations (version, name) VALUES ($1, $2)`,
 		m.version, m.name); err != nil {
 		return err
 	}

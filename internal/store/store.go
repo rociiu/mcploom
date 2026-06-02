@@ -1,4 +1,4 @@
-// Package store is Conduit's persistence layer. It wraps a pgx connection pool
+// Package store is MCPLoom's persistence layer. It wraps a pgx connection pool
 // and exposes workspace-scoped repository methods.
 //
 // Tenancy invariant: every method that touches a workspace-owned resource takes
@@ -12,11 +12,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/conduithq/conduit/internal/domain"
-	"github.com/conduithq/conduit/internal/secrets"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/mcploom/mcploom/internal/secrets"
 )
 
 // ErrNotFound is returned when a scoped lookup matches no row.

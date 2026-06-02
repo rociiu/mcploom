@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/conduithq/conduit/internal/domain"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
-// methodPrefix maps an HTTP verb to the tool-name prefix per Conduit's naming
+// methodPrefix maps an HTTP verb to the tool-name prefix per MCPLoom's naming
 // rules:
 //
 //	GET    -> get_
@@ -50,7 +50,7 @@ func snake(s string) string {
 }
 
 // toolName derives a stable, human-friendly tool name from an HTTP method and
-// path template, following Conduit's naming rules. Examples:
+// path template, following MCPLoom's naming rules. Examples:
 //
 //	GET    /users          -> get_users
 //	GET    /users/{id}     -> get_users_by_id

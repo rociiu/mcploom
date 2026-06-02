@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/conduithq/conduit/internal/auth"
-	"github.com/conduithq/conduit/internal/domain"
-	"github.com/conduithq/conduit/internal/store"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/mcploom/mcploom/internal/auth"
+	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/mcploom/mcploom/internal/store"
 )
 
 type createIntegrationRequest struct {

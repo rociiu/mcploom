@@ -54,7 +54,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
   `go-redis`, with an in-memory fallback when Redis is unreachable (so the
   self-hosted single-node case needs no Redis).
 - Middleware: per-workspace limit on `/mcp/:slug`, per-IP limit on
-  `/auth/*`. Config: `CONDUIT_RATELIMIT_*`.
+  `/auth/*`. Config: `MCPLOOM_RATELIMIT_*`.
 - **Acceptance:** exceeding the limit returns 429; unit test with the in-memory
   backend; documented in `docs/`.
 
@@ -68,7 +68,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ### B4. CI · **S**
 - `.github/workflows/ci.yml`: `gofmt -l` check, `go vet`, `go test` with a
-  Postgres service (`CONDUIT_TEST_DATABASE_URL`), and `apps/web` typecheck +
+  Postgres service (`MCPLOOM_TEST_DATABASE_URL`), and `apps/web` typecheck +
   build. Cache Go and npm.
 - **Acceptance:** workflow is green on a clean checkout.
 

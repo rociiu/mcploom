@@ -1,4 +1,4 @@
-// Package domain defines the core entities of Conduit. These types are
+// Package domain defines the core entities of MCPLoom. These types are
 // persistence- and transport-agnostic so that the same model can be reused by
 // the HTTP API, the MCP runtime, and (in the future) alternative source
 // connectors such as GraphQL or gRPC.
@@ -43,7 +43,7 @@ const (
 	SourceSOAP    SourceType = "soap"    // roadmap
 )
 
-// Integration represents a customer API that Conduit exposes as MCP tools.
+// Integration represents a customer API that MCPLoom exposes as MCP tools.
 type Integration struct {
 	ID          uuid.UUID       `json:"id"`
 	WorkspaceID uuid.UUID       `json:"workspace_id"`

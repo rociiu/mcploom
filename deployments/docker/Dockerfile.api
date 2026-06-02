@@ -10,14 +10,14 @@ RUN go mod download
 
 # Build.
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/conduit-api ./apps/api
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/mcploom-api ./apps/api
 
 # --- runtime stage ---
 FROM alpine:3.20
-RUN apk add --no-cache ca-certificates && adduser -D -u 10001 conduit
-USER conduit
+RUN apk add --no-cache ca-certificates && adduser -D -u 10001 mcploom
+USER mcploom
 WORKDIR /app
-COPY --from=build /out/conduit-api /app/conduit-api
+COPY --from=build /out/mcploom-api /app/mcploom-api
 
 EXPOSE 8080
-ENTRYPOINT ["/app/conduit-api"]
+ENTRYPOINT ["/app/mcploom-api"]

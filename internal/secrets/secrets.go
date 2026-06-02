@@ -6,7 +6,7 @@
 // ciphertext and the whole blob is base64 (std, padded) encoded for storage in
 // a text/JSONB column.
 //
-// The master key is supplied via the CONDUIT_MASTER_KEY environment variable
+// The master key is supplied via the MCPLOOM_MASTER_KEY environment variable
 // and MUST be 32 bytes. It may be provided either as 64 hex characters or as a
 // base64-encoded 32-byte value. Plaintext secrets are never logged and are
 // never returned to the frontend.
@@ -122,7 +122,7 @@ func (c *Cipher) DecryptString(encoded string) (string, error) {
 }
 
 // GenerateKey returns a fresh random 32-byte key, base64-encoded. Useful for
-// bootstrapping a deployment (`conduit gen-key`).
+// bootstrapping a deployment (`mcploom gen-key`).
 func GenerateKey() (string, error) {
 	key := make([]byte, 32)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {

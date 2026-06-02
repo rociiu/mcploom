@@ -18,7 +18,7 @@
 - Outbound auth configuration (API keys, OAuth client secrets, basic-auth
   passwords) is encrypted with **AES-256-GCM** before being written to Postgres
   (`auth_profiles.config_encrypted`).
-- The master key comes from `CONDUIT_MASTER_KEY` (32 bytes, hex or base64).
+- The master key comes from `MCPLOOM_MASTER_KEY` (32 bytes, hex or base64).
   Generate one with `make gen-key`. Rotate by re-encrypting; never commit it.
 - Decryption happens **only** server-side inside `store.ResolveExecution`.
   The HTTP API exposes the auth *type* but never the config. The frontend never
@@ -29,8 +29,8 @@
 ## Authentication (dashboard)
 
 - Passwords are hashed with **bcrypt** (default cost).
-- Sessions are stateless **JWT** (HS256) signed with `CONDUIT_JWT_SECRET`,
-  required in production. Tokens carry the user id and an expiry (`CONDUIT_JWT_TTL`).
+- Sessions are stateless **JWT** (HS256) signed with `MCPLOOM_JWT_SECRET`,
+  required in production. Tokens carry the user id and an expiry (`MCPLOOM_JWT_TTL`).
 - Login returns the same error whether the email is unknown or the password is
   wrong, to avoid account enumeration.
 
@@ -41,7 +41,7 @@
   endpoint's `enabled` flag.
 - **Roadmap (0.2.x):** per-endpoint API keys / signed tokens for stronger
   authn on the MCP surface. Until then, treat the slug as a bearer secret and
-  run Conduit behind your own gateway/VPN for sensitive upstreams.
+  run MCPLoom behind your own gateway/VPN for sensitive upstreams.
 
 ## Outbound requests (SSRF)
 
@@ -58,5 +58,5 @@
 
 ## Reporting vulnerabilities
 
-Email `security@conduit.dev` with details. Please do not open public issues for
+Email `security@mcploom.dev` with details. Please do not open public issues for
 security reports.

@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/conduithq/conduit/internal/connector"
-	"github.com/conduithq/conduit/internal/domain"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 // CreateIntegration inserts an integration scoped to a workspace.

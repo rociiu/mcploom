@@ -1,6 +1,6 @@
 # Binaries
 /bin/
-conduit-api
+mcploom-api
 *.exe
 *.test
 *.out

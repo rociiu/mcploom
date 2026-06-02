@@ -1,6 +1,6 @@
-# Contributing to Conduit
+# Contributing to MCPLoom
 
-Thanks for your interest in improving Conduit! This project is built to be
+Thanks for your interest in improving MCPLoom! This project is built to be
 maintained by a community for years, so we value clarity and small, reviewable
 changes over cleverness.
 
@@ -19,7 +19,7 @@ docker-compose stack).
 
 ```bash
 cp .env.example .env
-make gen-key            # paste the output into CONDUIT_MASTER_KEY in .env
+make gen-key            # paste the output into MCPLOOM_MASTER_KEY in .env
 docker compose up --build
 ```
 
@@ -38,7 +38,7 @@ make test-integration   # full HTTP/MCP flow against Postgres
 make vet
 ```
 
-Integration tests are skipped unless `CONDUIT_TEST_DATABASE_URL` is set. They
+Integration tests are skipped unless `MCPLOOM_TEST_DATABASE_URL` is set. They
 drop and recreate the schema, so point them at a throwaway database.
 
 ## Coding guidelines

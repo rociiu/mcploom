@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Guidance for AI agents (and humans) working in the Conduit codebase. Read this
+Guidance for AI agents (and humans) working in the MCPLoom codebase. Read this
 before making changes. It captures the commands, architecture, invariants, and
 non-obvious decisions that aren't apparent from any single file.
 
-## What Conduit is
+## What MCPLoom is
 
-Conduit turns a REST API (described by OpenAPI/Swagger) into a hosted, multi-tenant
+MCPLoom turns a REST API (described by OpenAPI/Swagger) into a hosted, multi-tenant
 **MCP** (Model Context Protocol) endpoint. A single Go process serves both the
 dashboard JSON API and the public MCP endpoint for *every* workspace — there is
 **no per-customer MCP server**. See `README.md` and `docs/architecture.md`.
@@ -17,7 +17,7 @@ All commands run from the repo root unless noted. `make help` lists targets.
 
 ### Backend (Go)
 ```bash
-make build              # build ./bin/conduit-api
+make build              # build ./bin/mcploom-api
 make run                # run the API (:8080); applies migrations on startup
 make test               # unit tests — NO database required
 make vet                # go vet ./...
@@ -28,11 +28,11 @@ gofmt -w .              # format (run before finishing; CI-equivalent)
 
 ### Integration tests (require Postgres)
 Integration tests live in `internal/server/server_integration_test.go` and are
-**skipped** unless `CONDUIT_TEST_DATABASE_URL` is set. They DROP and recreate the
+**skipped** unless `MCPLOOM_TEST_DATABASE_URL` is set. They DROP and recreate the
 schema, so always point them at a throwaway database.
 ```bash
-createdb conduit_test   # once
-CONDUIT_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/conduit_test?sslmode=disable" \
+createdb mcploom_test   # once
+MCPLOOM_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/mcploom_test?sslmode=disable" \
   go test ./... -count=1
 ```
 
@@ -47,7 +47,7 @@ npm run build           # production build (also typechecks)
 
 ### Full stack
 ```bash
-cp .env.example .env && make gen-key   # paste key into CONDUIT_MASTER_KEY
+cp .env.example .env && make gen-key   # paste key into MCPLOOM_MASTER_KEY
 docker compose up --build              # frontend, api, postgres, redis
 ```
 
@@ -118,7 +118,7 @@ Dependency direction points inward: `domain` knows nothing about HTTP/SQL/MCP.
   library so the parser is fully testable offline. Don't swap in a library
   without good reason.
 - **Two migration strategies, pick one per deployment.** `store.Migrate` is an
-  embedded auto-migrator (runs on startup, tracks `conduit_schema_migrations`).
+  embedded auto-migrator (runs on startup, tracks `mcploom_schema_migrations`).
   The `golang-migrate` CLI (`make migrate-up`) is the alternative for out-of-band
   management; it uses its own `schema_migrations` table. They're independent.
 - **Go 1.25 is required** (the `mcp-go` dependency needs it; `go.mod` says `1.25`).
@@ -167,9 +167,9 @@ so `requireWorkspace` runs first; read the validated id via `currentWorkspace(c)
 
 ## Gotchas
 
-- Don't commit `.env` or any real `CONDUIT_MASTER_KEY` / `CONDUIT_JWT_SECRET`.
-- The API refuses to start without `CONDUIT_MASTER_KEY`; `CONDUIT_JWT_SECRET` is
-  required only in production (`CONDUIT_ENV=production`).
+- Don't commit `.env` or any real `MCPLOOM_MASTER_KEY` / `MCPLOOM_JWT_SECRET`.
+- The API refuses to start without `MCPLOOM_MASTER_KEY`; `MCPLOOM_JWT_SECRET` is
+  required only in production (`MCPLOOM_ENV=production`).
 - `apps/web/node_modules` and `.next` are gitignored; `next-env.d.ts` and
   `tsconfig.json` are auto-modified by Next during build — that's expected.
 - Tool names must follow the verb rules (`get_`/`create_`/`update_`/`patch_`/

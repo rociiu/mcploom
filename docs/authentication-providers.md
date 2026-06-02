@@ -1,6 +1,6 @@
 # Authentication Providers
 
-Conduit injects credentials into every outbound request using a strategy
+MCPLoom injects credentials into every outbound request using a strategy
 pattern. Each provider implements:
 
 ```go

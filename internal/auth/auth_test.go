@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/conduithq/conduit/internal/domain"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 func newReq(t *testing.T) *http.Request {

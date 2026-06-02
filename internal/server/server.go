@@ -1,4 +1,4 @@
-// Package server wires Conduit's HTTP surface: the JSON dashboard API and the
+// Package server wires MCPLoom's HTTP surface: the JSON dashboard API and the
 // public multi-tenant MCP endpoint. It depends only on the store, the MCP
 // runtime, and the parser registry, so transport concerns stay isolated from
 // domain logic.
@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/conduithq/conduit/internal/config"
-	"github.com/conduithq/conduit/internal/connector"
-	"github.com/conduithq/conduit/internal/mcp"
-	"github.com/conduithq/conduit/internal/store"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/mcploom/mcploom/internal/config"
+	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/store"
 )
 
 // Server holds the HTTP server's dependencies.

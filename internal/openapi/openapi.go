@@ -1,11 +1,11 @@
 // Package openapi parses OpenAPI 3.x and Swagger 2.0 documents (JSON or YAML)
-// and generates Conduit tool blueprints from their operations.
+// and generates MCPLoom tool blueprints from their operations.
 //
 // It deliberately uses a single, dependency-light, map-based representation for
 // both spec versions: the document is decoded into generic maps, internal
 // $refs are resolved by JSON pointer, and operations are normalized into the
 // version-agnostic connector.ToolBlueprint shape. This keeps the parser fully
-// testable offline and avoids coupling Conduit to a specific spec library.
+// testable offline and avoids coupling MCPLoom to a specific spec library.
 package openapi
 
 import (
@@ -15,8 +15,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/conduithq/conduit/internal/connector"
-	"github.com/conduithq/conduit/internal/domain"
+	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/domain"
 	"sigs.k8s.io/yaml"
 )
 

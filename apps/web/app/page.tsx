@@ -17,13 +17,13 @@ export default function Home() {
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Link href="/" className="flex items-center gap-2 font-semibold">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)]">C</span>
-          Conduit
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)]">M</span>
+          MCPLoom
         </Link>
         <nav className="flex items-center gap-1 text-sm">
           <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="#features">Features</a>
           <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="#pricing">Pricing</a>
-          <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="https://github.com/conduithq/conduit">GitHub</a>
+          <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="https://github.com/mcploom/mcploom">GitHub</a>
           <ThemeToggle />
           <Link href="/login"><Button variant="ghost" size="sm">Sign in</Button></Link>
           <Link href="/register"><Button size="sm">Get started</Button></Link>
@@ -44,12 +44,12 @@ export default function Home() {
           </p>
           <div className="mt-8 flex items-center justify-center gap-3">
             <Link href="/register"><Button size="lg">Start free <ArrowRight className="h-4 w-4" /></Button></Link>
-            <a href="https://github.com/conduithq/conduit"><Button size="lg" variant="outline">Star on GitHub</Button></a>
+            <a href="https://github.com/mcploom/mcploom"><Button size="lg" variant="outline">Star on GitHub</Button></a>
           </div>
 
           <div className="mx-auto mt-14 max-w-lg rounded-[var(--radius)] border bg-[var(--color-card)] p-4 text-left font-mono text-sm shadow-sm">
-            <div className="text-[var(--color-muted-fg)]">REST API → Conduit → Hosted MCP</div>
-            <div className="mt-2 text-[var(--color-primary)]">https://conduit.example.com/mcp/acme-inc</div>
+            <div className="text-[var(--color-muted-fg)]">REST API → MCPLoom → Hosted MCP</div>
+            <div className="mt-2 text-[var(--color-primary)]">https://mcploom.example.com/mcp/acme-inc</div>
             <div className="mt-1 text-[var(--color-muted-fg)]">→ Claude · Cursor · Codex · Agents</div>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function Home() {
               <h3 className="font-semibold">Self-hosted</h3>
               <p className="mt-1 text-3xl font-bold">Free</p>
               <p className="mt-1 text-sm text-[var(--color-muted-fg)]">MIT licensed. Run it anywhere with Docker.</p>
-              <Link href="https://github.com/conduithq/conduit" className="mt-4 block">
+              <Link href="https://github.com/mcploom/mcploom" className="mt-4 block">
                 <Button variant="outline" className="w-full">Deploy yourself</Button>
               </Link>
             </CardContent>
@@ -98,7 +98,7 @@ export default function Home() {
 
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-8 text-sm text-[var(--color-muted-fg)]">
-          <span>© {new Date().getFullYear()} Conduit</span>
+          <span>© {new Date().getFullYear()} MCPLoom</span>
           <span>MIT licensed · Built with Next.js & Go</span>
         </div>
       </footer>

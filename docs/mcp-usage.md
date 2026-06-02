@@ -3,7 +3,7 @@
 Once an integration is published, your workspace has a live MCP server at:
 
 ```
-{CONDUIT_PUBLIC_BASE_URL}/mcp/{workspace_slug}
+{MCPLOOM_PUBLIC_BASE_URL}/mcp/{workspace_slug}
 ```
 
 It speaks MCP over **streamable HTTP** (JSON-RPC 2.0). Every enabled tool in the
@@ -59,7 +59,7 @@ In `~/.cursor/mcp.json` (or project `.cursor/mcp.json`):
 ## OpenAI Agents / other SDKs
 
 Any client that supports MCP streamable HTTP can connect using the endpoint URL.
-Conduit runs in stateless mode, so no session bootstrap is required beyond the
+MCPLoom runs in stateless mode, so no session bootstrap is required beyond the
 standard MCP `initialize` handshake the client performs.
 
 ## The Playground

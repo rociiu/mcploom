@@ -35,8 +35,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen">
       <aside className="hidden w-60 shrink-0 flex-col border-r p-4 md:flex">
         <Link href="/dashboard" className="mb-6 flex items-center gap-2 px-2 font-semibold">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)]">C</span>
-          Conduit
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)]">M</span>
+          MCPLoom
         </Link>
         <WorkspaceSwitcher />
         <nav className="mt-4 space-y-1">

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/conduithq/conduit/internal/domain"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 const petstoreV3 = `

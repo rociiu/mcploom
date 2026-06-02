@@ -1,6 +1,6 @@
 <div align="center">
 
-# Conduit
+# MCPLoom
 
 **Turn any REST API into a hosted MCP server — no code, no separate server to run.**
 
@@ -14,12 +14,12 @@ endpoint that Claude, Cursor, Codex, and other agents can use immediately.
 ---
 
 ```
-   REST API  ──▶  Conduit  ──▶  Hosted MCP Server  ──▶  Claude / Cursor / Codex / Agents
+   REST API  ──▶  MCPLoom  ──▶  Hosted MCP Server  ──▶  Claude / Cursor / Codex / Agents
                  (you are here)
 ```
 
-Conduit is an open-source SaaS in the spirit of Supabase, Appwrite, and Dokploy:
-run it yourself (OSS edition) or use the managed edition. A **single** Conduit
+MCPLoom is an open-source SaaS in the spirit of Supabase, Appwrite, and Dokploy:
+run it yourself (OSS edition) or use the managed edition. A **single** MCPLoom
 process serves every workspace — there is no per-customer MCP server to deploy.
 
 ## Features
@@ -39,11 +39,11 @@ process serves every workspace — there is no per-customer MCP server to deploy
 Requirements: Docker (and Docker Compose).
 
 ```bash
-git clone https://github.com/conduithq/conduit.git
-cd conduit
+git clone https://github.com/mcploom/mcploom.git
+cd mcploom
 cp .env.example .env
 
-# Generate a master encryption key and put it in .env as CONDUIT_MASTER_KEY:
+# Generate a master encryption key and put it in .env as MCPLOOM_MASTER_KEY:
 docker run --rm golang:1.25-alpine sh -c 'cd /tmp && true'  # (or use `make gen-key` with Go installed)
 make gen-key   # if you have Go locally
 
@@ -121,4 +121,4 @@ examples/      sample specs
 
 ## License
 
-[MIT](LICENSE) © The Conduit Authors
+[MIT](LICENSE) © The MCPLoom Authors

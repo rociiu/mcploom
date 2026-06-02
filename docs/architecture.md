@@ -1,6 +1,6 @@
 # Architecture
 
-Conduit is a single Go process that exposes two HTTP surfaces:
+MCPLoom is a single Go process that exposes two HTTP surfaces:
 
 1. **Dashboard API** (`/api/v1/...`) — JSON, authenticated with a JWT session.
 2. **MCP endpoint** (`/mcp/{workspace_slug}`) — the public, multi-tenant MCP

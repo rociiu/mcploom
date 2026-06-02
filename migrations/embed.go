@@ -1,4 +1,4 @@
-// Package migrations embeds Conduit's SQL migration files so the API server can
+// Package migrations embeds MCPLoom's SQL migration files so the API server can
 // apply them automatically on startup (convenient for `docker compose up`).
 //
 // The same files are consumed by the golang-migrate CLI for environments that

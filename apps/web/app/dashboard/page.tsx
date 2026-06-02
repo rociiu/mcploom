@@ -105,7 +105,7 @@ export default function OverviewPage() {
 
       <div className="flex gap-3">
         <Link href="/dashboard/integrations/new"><Button>New integration</Button></Link>
-        <a href="https://github.com/conduithq/conduit/blob/main/docs/mcp-usage.md" target="_blank" rel="noreferrer">
+        <a href="https://github.com/mcploom/mcploom/blob/main/docs/mcp-usage.md" target="_blank" rel="noreferrer">
           <Button variant="outline">MCP usage docs <ExternalLink className="h-4 w-4" /></Button>
         </a>
       </div>

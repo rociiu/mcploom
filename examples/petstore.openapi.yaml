@@ -1,5 +1,5 @@
 # A minimal OpenAPI 3.0 spec you can paste into the integration wizard to try
-# Conduit. Point base_url at any compatible API (or a mock like Prism).
+# MCPLoom. Point base_url at any compatible API (or a mock like Prism).
 openapi: 3.0.3
 info:
   title: Petstore

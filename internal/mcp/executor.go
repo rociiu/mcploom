@@ -1,4 +1,4 @@
-// Package mcp contains Conduit's dynamic, multi-tenant MCP runtime.
+// Package mcp contains MCPLoom's dynamic, multi-tenant MCP runtime.
 //
 // The runtime never generates or hosts a separate MCP server per customer.
 // Instead, a single process serves every workspace: when a tool is invoked it
@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/conduithq/conduit/internal/auth"
-	"github.com/conduithq/conduit/internal/domain"
+	"github.com/mcploom/mcploom/internal/auth"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 // maxResponseBytes caps how much of an upstream response we read into memory.
@@ -60,7 +60,7 @@ type Result struct {
 	// RawBody preserves the response when it is not valid JSON.
 	RawBody   string `json:"raw_body,omitempty"`
 	LatencyMS int64  `json:"latency_ms"`
-	// Request echoes what Conduit sent upstream (with secrets redacted) so the
+	// Request echoes what MCPLoom sent upstream (with secrets redacted) so the
 	// dashboard can show it.
 	Request RequestTrace `json:"request"`
 }

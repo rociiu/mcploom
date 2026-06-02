@@ -1,10 +1,10 @@
-// Command conduit-api is the Conduit backend: it serves both the dashboard
+// Command mcploom-api is the MCPLoom backend: it serves both the dashboard
 // JSON API and the public multi-tenant MCP endpoint from a single process.
 //
 // Subcommands:
 //
-//	conduit-api            run the server (default)
-//	conduit-api gen-key    print a fresh AES-256 master key and exit
+//	mcploom-api            run the server (default)
+//	mcploom-api gen-key    print a fresh AES-256 master key and exit
 package main
 
 import (
@@ -16,13 +16,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/conduithq/conduit/internal/config"
-	"github.com/conduithq/conduit/internal/connector"
-	"github.com/conduithq/conduit/internal/mcp"
-	"github.com/conduithq/conduit/internal/openapi"
-	"github.com/conduithq/conduit/internal/secrets"
-	"github.com/conduithq/conduit/internal/server"
-	"github.com/conduithq/conduit/internal/store"
+	"github.com/mcploom/mcploom/internal/config"
+	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/openapi"
+	"github.com/mcploom/mcploom/internal/secrets"
+	"github.com/mcploom/mcploom/internal/server"
+	"github.com/mcploom/mcploom/internal/store"
 )
 
 func main() {
@@ -90,7 +90,7 @@ func run() error {
 		os.Exit(0)
 	}()
 
-	slog.Info("conduit api listening",
+	slog.Info("mcploom api listening",
 		"addr", cfg.HTTPAddr,
 		"public_base_url", cfg.PublicBaseURL,
 		"env", cfg.Env)

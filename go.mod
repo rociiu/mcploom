@@ -1,4 +1,4 @@
-module github.com/conduithq/conduit
+module github.com/mcploom/mcploom
 
 go 1.25.5
 

@@ -4,15 +4,15 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/conduithq/conduit/internal/store"
 	"github.com/gin-gonic/gin"
+	"github.com/mcploom/mcploom/internal/store"
 )
 
 // handleMCP is the public, multi-tenant MCP endpoint. It maps the path segment
 // {slug} to a workspace, verifies the workspace's MCP endpoint is enabled, and
 // delegates to that workspace's cached mcp-go streamable HTTP handler.
 //
-// A single Conduit process serves every workspace here — there is no per-tenant
+// A single MCPLoom process serves every workspace here — there is no per-tenant
 // MCP server process. The runtime builds and caches one mcp-go server per
 // workspace and rebuilds it when tools change.
 func (s *Server) handleMCP(c *gin.Context) {

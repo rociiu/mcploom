@@ -1,4 +1,4 @@
-# Conduit Roadmap
+# MCPLoom Roadmap
 
 This roadmap is directional, not a commitment. The guiding principle: **adding a
 new upstream source type should never require refactoring storage, the MCP

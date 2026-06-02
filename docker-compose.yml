@@ -1,7 +1,7 @@
-# Conduit local development & self-hosted stack.
+# MCPLoom local development & self-hosted stack.
 #
 #   1. cp .env.example .env
-#   2. make gen-key   # paste into CONDUIT_MASTER_KEY in .env
+#   2. make gen-key   # paste into MCPLOOM_MASTER_KEY in .env
 #   3. docker compose up --build
 #
 # Services: frontend (Next.js), api (Go), postgres, redis.
@@ -10,15 +10,15 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: conduit
-      POSTGRES_PASSWORD: conduit
-      POSTGRES_DB: conduit
+      POSTGRES_USER: mcploom
+      POSTGRES_PASSWORD: mcploom
+      POSTGRES_DB: mcploom
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U conduit"]
+      test: ["CMD-SHELL", "pg_isready -U mcploom"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -45,14 +45,14 @@ services:
       redis:
         condition: service_healthy
     environment:
-      CONDUIT_ENV: ${CONDUIT_ENV:-development}
-      CONDUIT_HTTP_ADDR: ":8080"
-      CONDUIT_PUBLIC_BASE_URL: ${CONDUIT_PUBLIC_BASE_URL:-http://localhost:8080}
-      CONDUIT_DATABASE_URL: postgres://conduit:conduit@postgres:5432/conduit?sslmode=disable
-      CONDUIT_REDIS_URL: redis://redis:6379/0
-      CONDUIT_MASTER_KEY: ${CONDUIT_MASTER_KEY}
-      CONDUIT_JWT_SECRET: ${CONDUIT_JWT_SECRET:-dev-insecure-jwt-secret-change-me}
-      CONDUIT_CORS_ORIGINS: ${CONDUIT_CORS_ORIGINS:-http://localhost:3000}
+      MCPLOOM_ENV: ${MCPLOOM_ENV:-development}
+      MCPLOOM_HTTP_ADDR: ":8080"
+      MCPLOOM_PUBLIC_BASE_URL: ${MCPLOOM_PUBLIC_BASE_URL:-http://localhost:8080}
+      MCPLOOM_DATABASE_URL: postgres://mcploom:mcploom@postgres:5432/mcploom?sslmode=disable
+      MCPLOOM_REDIS_URL: redis://redis:6379/0
+      MCPLOOM_MASTER_KEY: ${MCPLOOM_MASTER_KEY}
+      MCPLOOM_JWT_SECRET: ${MCPLOOM_JWT_SECRET:-dev-insecure-jwt-secret-change-me}
+      MCPLOOM_CORS_ORIGINS: ${MCPLOOM_CORS_ORIGINS:-http://localhost:3000}
     ports:
       - "8080:8080"
 

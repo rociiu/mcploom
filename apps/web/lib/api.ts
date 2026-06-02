@@ -1,10 +1,10 @@
-// Typed client for the Conduit API. All dashboard data access goes through here
+// Typed client for the MCPLoom API. All dashboard data access goes through here
 // so auth, base URL, and error handling live in one place.
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
-const TOKEN_KEY = "conduit_token";
+const TOKEN_KEY = "mcploom_token";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;

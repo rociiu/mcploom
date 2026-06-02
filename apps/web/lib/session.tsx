@@ -16,7 +16,7 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
-const ACTIVE_WS_KEY = "conduit_active_ws";
+const ACTIVE_WS_KEY = "mcploom_active_ws";
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();

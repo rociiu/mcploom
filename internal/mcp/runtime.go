@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/conduithq/conduit/internal/auth"
-	"github.com/conduithq/conduit/internal/domain"
 	"github.com/google/uuid"
 	gomcp "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/mcploom/mcploom/internal/auth"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 // ToolSource provides the runtime with everything it needs to advertise and
@@ -48,7 +48,7 @@ func NewRuntime(source ToolSource, exec *Executor) *Runtime {
 	return &Runtime{
 		source: source,
 		exec:   exec,
-		name:   "conduit",
+		name:   "mcploom",
 		ver:    "0.1.0",
 		cache:  make(map[uuid.UUID]*server.StreamableHTTPServer),
 	}
@@ -116,7 +116,7 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 	return func(ctx context.Context, req gomcp.CallToolRequest) (*gomcp.CallToolResult, error) {
 		baseURL, provider, err := rt.source.ResolveExecution(ctx, tool)
 		if err != nil {
-			return gomcp.NewToolResultError(fmt.Sprintf("conduit: resolve execution: %v", err)), nil
+			return gomcp.NewToolResultError(fmt.Sprintf("mcploom: resolve execution: %v", err)), nil
 		}
 
 		res, err := rt.exec.Execute(ctx, Invocation{
@@ -136,7 +136,7 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 			inv.Success = false
 			inv.Error = err.Error()
 			rt.source.RecordInvocation(ctx, inv)
-			return gomcp.NewToolResultError(fmt.Sprintf("conduit: upstream call failed: %v", err)), nil
+			return gomcp.NewToolResultError(fmt.Sprintf("mcploom: upstream call failed: %v", err)), nil
 		}
 
 		inv.StatusCode = res.StatusCode

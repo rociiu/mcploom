@@ -1,7 +1,7 @@
-# Conduit developer tasks.
+# MCPLoom developer tasks.
 .DEFAULT_GOAL := help
 
-DB_URL ?= postgres://conduit:conduit@localhost:5432/conduit?sslmode=disable
+DB_URL ?= postgres://mcploom:mcploom@localhost:5432/mcploom?sslmode=disable
 
 .PHONY: help
 help: ## Show this help
@@ -14,7 +14,7 @@ gen-key: ## Generate a new AES-256 master key
 
 .PHONY: build
 build: ## Build the API binary into ./bin
-	@go build -o bin/conduit-api ./apps/api
+	@go build -o bin/mcploom-api ./apps/api
 
 .PHONY: run
 run: ## Run the API server locally
@@ -26,7 +26,7 @@ test: ## Run unit tests
 
 .PHONY: test-integration
 test-integration: ## Run integration tests (requires Postgres)
-	@CONDUIT_TEST_DATABASE_URL="$(DB_URL)" go test ./... -count=1
+	@MCPLOOM_TEST_DATABASE_URL="$(DB_URL)" go test ./... -count=1
 
 .PHONY: vet
 vet: ## Run go vet

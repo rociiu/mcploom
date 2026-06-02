@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/conduithq/conduit/internal/auth"
-	"github.com/conduithq/conduit/internal/domain"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/mcploom/mcploom/internal/auth"
+	"github.com/mcploom/mcploom/internal/domain"
 )
 
 const toolColumns = `id, workspace_id, integration_id, name, description, enabled,

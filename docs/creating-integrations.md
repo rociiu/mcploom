@@ -13,7 +13,7 @@ POST /api/v1/workspaces/{workspaceID}/integrations
 { "name": "Acme API", "base_url": "https://api.acme.com", "source_type": "rest" }
 ```
 
-`base_url` is optional — if your spec declares a server URL, Conduit uses it.
+`base_url` is optional — if your spec declares a server URL, MCPLoom uses it.
 `source_type` defaults to `rest`.
 
 ## Step 2 — Import the spec (and generate tools)
@@ -70,7 +70,7 @@ The MCP endpoint is provisioned and enabled when the workspace is created, so as
 soon as tools exist they are live at:
 
 ```
-{CONDUIT_PUBLIC_BASE_URL}/mcp/{workspace_slug}
+{MCPLOOM_PUBLIC_BASE_URL}/mcp/{workspace_slug}
 ```
 
 Fetch the exact URL with:

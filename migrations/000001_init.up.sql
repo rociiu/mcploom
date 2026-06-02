@@ -1,4 +1,4 @@
--- Conduit initial schema.
+-- MCPLoom initial schema.
 --
 -- Tenancy model: a workspace is the unit of isolation. Every customer-owned
 -- resource carries a workspace_id and is always queried with an explicit

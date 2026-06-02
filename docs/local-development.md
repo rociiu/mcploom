@@ -4,9 +4,9 @@
 
 ```bash
 cp .env.example .env
-export CONDUIT_MASTER_KEY=$(go run ./apps/api gen-key)
-export CONDUIT_DATABASE_URL="postgres://$(whoami)@localhost:5432/conduit?sslmode=disable"
-createdb conduit
+export MCPLOOM_MASTER_KEY=$(go run ./apps/api gen-key)
+export MCPLOOM_DATABASE_URL="postgres://$(whoami)@localhost:5432/mcploom?sslmode=disable"
+createdb mcploom
 make run        # API on :8080, migrations auto-applied
 ```
 
@@ -21,12 +21,12 @@ make gen-key
 
 ### Running integration tests
 
-They are skipped unless `CONDUIT_TEST_DATABASE_URL` is set, and they **drop and
+They are skipped unless `MCPLOOM_TEST_DATABASE_URL` is set, and they **drop and
 recreate** the schema — point them at a scratch database:
 
 ```bash
-createdb conduit_test
-CONDUIT_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/conduit_test?sslmode=disable" \
+createdb mcploom_test
+MCPLOOM_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/mcploom_test?sslmode=disable" \
   go test ./internal/server/ -v
 ```
 
