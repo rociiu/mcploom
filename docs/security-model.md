@@ -1,0 +1,62 @@
+# Security Model
+
+## Tenancy & isolation
+
+- The **workspace** is the unit of tenancy. Every customer-owned row carries a
+  `workspace_id`.
+- Dashboard requests pass through `requireAuth` (validates the JWT) and, for
+  workspace routes, `requireWorkspace`, which verifies the user is a member of
+  the workspace in the URL. Non-members get **404** (not 403) so the existence
+  of a workspace is not leaked.
+- Store methods are workspace-scoped by construction: lookups include
+  `WHERE ... AND workspace_id = $n`. There is no unscoped "get by id".
+- Integration tests (`TestCrossTenantIsolation`) assert that one tenant cannot
+  read another's resources.
+
+## Secrets
+
+- Outbound auth configuration (API keys, OAuth client secrets, basic-auth
+  passwords) is encrypted with **AES-256-GCM** before being written to Postgres
+  (`auth_profiles.config_encrypted`).
+- The master key comes from `CONDUIT_MASTER_KEY` (32 bytes, hex or base64).
+  Generate one with `make gen-key`. Rotate by re-encrypting; never commit it.
+- Decryption happens **only** server-side inside `store.ResolveExecution`.
+  The HTTP API exposes the auth *type* but never the config. The frontend never
+  receives secrets.
+- Request traces shown in the dashboard **redact** `Authorization`, `Cookie`,
+  and `Proxy-Authorization` headers.
+
+## Authentication (dashboard)
+
+- Passwords are hashed with **bcrypt** (default cost).
+- Sessions are stateless **JWT** (HS256) signed with `CONDUIT_JWT_SECRET`,
+  required in production. Tokens carry the user id and an expiry (`CONDUIT_JWT_TTL`).
+- Login returns the same error whether the email is unknown or the password is
+  wrong, to avoid account enumeration.
+
+## The public MCP endpoint
+
+- `/mcp/{slug}` is reachable without a dashboard session — it is the agent-facing
+  surface. Access is gated by knowing the (unguessable) slug and by the
+  endpoint's `enabled` flag.
+- **Roadmap (0.2.x):** per-endpoint API keys / signed tokens for stronger
+  authn on the MCP surface. Until then, treat the slug as a bearer secret and
+  run Conduit behind your own gateway/VPN for sensitive upstreams.
+
+## Outbound requests (SSRF)
+
+- Spec-by-URL import and tool execution make server-side HTTP calls. In the
+  self-hosted edition the operator is trusted. For the managed edition, the
+  import fetcher and executor should be placed behind an egress allowlist that
+  blocks private/link-local/metadata ranges. This is called out in
+  `internal/server/handlers_integrations.go`.
+
+## Response size limits
+
+- Upstream responses are read with an 8 MiB cap; spec downloads/uploads with a
+  16 MiB cap — bounding memory per request.
+
+## Reporting vulnerabilities
+
+Email `security@conduit.dev` with details. Please do not open public issues for
+security reports.

@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS tool_invocations;
+DROP TABLE IF EXISTS tools;
+DROP TABLE IF EXISTS mcp_endpoints;
+DROP TABLE IF EXISTS auth_profiles;
+DROP TABLE IF EXISTS integrations;
+DROP TABLE IF EXISTS workspace_members;
+DROP TABLE IF EXISTS workspaces;
+DROP TABLE IF EXISTS users;

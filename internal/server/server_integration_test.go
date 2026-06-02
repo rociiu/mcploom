@@ -1,0 +1,235 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/conduithq/conduit/internal/config"
+	"github.com/conduithq/conduit/internal/connector"
+	"github.com/conduithq/conduit/internal/mcp"
+	"github.com/conduithq/conduit/internal/openapi"
+	"github.com/conduithq/conduit/internal/secrets"
+	"github.com/conduithq/conduit/internal/store"
+)
+
+// testDatabaseURL is read from CONDUIT_TEST_DATABASE_URL. When unset the
+// integration test is skipped so unit-test runs need no database.
+func testDatabaseURL() string {
+	if v := os.Getenv("CONDUIT_TEST_DATABASE_URL"); v != "" {
+		return v
+	}
+	return ""
+}
+
+// setupServer builds a fully-wired Server against the test database, resetting
+// the schema so each run is deterministic.
+func setupServer(t *testing.T) (*httptest.Server, func()) {
+	t.Helper()
+	dsn := testDatabaseURL()
+	if dsn == "" {
+		t.Skip("set CONDUIT_TEST_DATABASE_URL to run integration tests")
+	}
+
+	key, _ := secrets.GenerateKey()
+	cipher, err := secrets.NewCipherFromString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	st, err := store.New(ctx, dsn, cipher)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	// Clean slate.
+	for _, tbl := range []string{
+		"audit_logs", "tool_invocations", "tools", "auth_profiles",
+		"mcp_endpoints", "integrations", "workspace_members", "workspaces", "users",
+		"conduit_schema_migrations",
+	} {
+		_, _ = st.Pool().Exec(ctx, "DROP TABLE IF EXISTS "+tbl+" CASCADE")
+	}
+	if err := store.Migrate(ctx, st.Pool()); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	cfg := &config.Config{
+		Env: "test", HTTPAddr: ":0", JWTSecret: "test-secret", JWTTTL: time.Hour,
+		PublicBaseURL: "http://conduit.test", CORSOrigins: []string{"*"},
+		UpstreamTimeout: 10 * time.Second,
+	}
+	parsers := connector.NewRegistry()
+	parsers.Register(openapi.New())
+	exec := mcp.NewExecutor(cfg.UpstreamTimeout)
+	rt := mcp.NewRuntime(st, exec)
+
+	srv := New(cfg, st, rt, exec, parsers)
+	ts := httptest.NewServer(srv.Handler())
+	return ts, func() { ts.Close(); st.Close() }
+}
+
+// apiClient is a tiny JSON HTTP helper for the test.
+type apiClient struct {
+	t     *testing.T
+	base  string
+	token string
+}
+
+func (a *apiClient) do(method, path string, body ...any) map[string]any {
+	a.t.Helper()
+	var buf bytes.Buffer
+	if len(body) > 0 && body[0] != nil {
+		_ = json.NewEncoder(&buf).Encode(body[0])
+	}
+	req, _ := http.NewRequest(method, a.base+path, &buf)
+	req.Header.Set("Content-Type", "application/json")
+	if a.token != "" {
+		req.Header.Set("Authorization", "Bearer "+a.token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		a.t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	if resp.StatusCode >= 400 {
+		a.t.Fatalf("%s %s -> %d: %v", method, path, resp.StatusCode, out)
+	}
+	return out
+}
+
+func TestEndToEndFlow(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+
+	// A fake upstream REST API that Conduit will proxy to.
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer up-secret" {
+			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"1","name":"Ada"}`))
+	}))
+	defer upstream.Close()
+
+	c := &apiClient{t: t, base: ts.URL}
+
+	// 1. Register.
+	reg := c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "founder@acme.test", "name": "Founder", "password": "supersecret",
+	})
+	c.token = reg["token"].(string)
+
+	// 2. Create workspace.
+	wsResp := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme Inc"})
+	ws := wsResp["workspace"].(map[string]any)
+	wsID := ws["id"].(string)
+	slug := ws["slug"].(string)
+
+	// 3. Create an integration pointing at the fake upstream.
+	intResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID), map[string]any{
+		"name": "Acme API", "base_url": upstream.URL,
+	})
+	integration := intResp["integration"].(map[string]any)
+	intID := integration["id"].(string)
+
+	// 4. Import an OpenAPI spec (inline). base_url is preserved from creation.
+	spec := fmt.Sprintf(`{
+      "openapi":"3.0.0",
+      "info":{"title":"Acme","version":"1"},
+      "servers":[{"url":%q}],
+      "paths":{"/users/{userId}":{"get":{"summary":"Get a user",
+        "parameters":[{"name":"userId","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses":{"200":{"description":"ok"}}}}}
+    }`, upstream.URL)
+	imp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
+		map[string]any{"spec": spec})
+	if imp["tools_generated"].(float64) != 1 {
+		t.Fatalf("expected 1 tool generated, got %v", imp["tools_generated"])
+	}
+
+	// 5. Configure outbound auth (encrypted at rest).
+	c.do("PUT", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/auth", wsID, intID),
+		map[string]any{"type": "bearer", "config": map[string]any{"token": "up-secret"}})
+
+	// 6. List tools and run one.
+	toolsResp := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))
+	tools := toolsResp["tools"].([]any)
+	if len(tools) != 1 {
+		t.Fatalf("expected 1 tool, got %d", len(tools))
+	}
+	tool := tools[0].(map[string]any)
+	if tool["name"].(string) != "get_users_by_user_id" {
+		t.Fatalf("tool name = %v", tool["name"])
+	}
+	toolID := tool["id"].(string)
+
+	runResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s/run", wsID, toolID),
+		map[string]any{"arguments": map[string]any{"userId": "1"}})
+	result := runResp["result"].(map[string]any)
+	if int(result["status_code"].(float64)) != 200 {
+		t.Fatalf("run status = %v (result: %v)", result["status_code"], result)
+	}
+
+	// 7. Hit the public MCP endpoint: list tools via JSON-RPC.
+	mcpURL := ts.URL + "/mcp/" + slug
+	listReq := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
+	req, _ := http.NewRequest("POST", mcpURL, bytes.NewReader([]byte(listReq)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("mcp list: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("mcp tools/list status = %d", resp.StatusCode)
+	}
+
+	// 8. Analytics should reflect the run-tool invocation.
+	an := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/analytics/summary", wsID))
+	summary := an["summary"].(map[string]any)
+	if summary["total_requests"].(float64) < 1 {
+		t.Fatalf("expected >=1 request recorded, got %v", summary["total_requests"])
+	}
+}
+
+func TestCrossTenantIsolation(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	// Two separate accounts.
+	mk := func(email string) (*apiClient, string) {
+		c := &apiClient{t: t, base: base}
+		reg := c.do("POST", "/api/v1/auth/register", map[string]any{
+			"email": email, "name": "x", "password": "supersecret",
+		})
+		c.token = reg["token"].(string)
+		ws := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "ws"})["workspace"].(map[string]any)
+		return c, ws["id"].(string)
+	}
+	alice, aliceWS := mk("alice@test.io")
+	bob, _ := mk("bob@test.io")
+
+	// Bob must not be able to read Alice's workspace tools (expect 404).
+	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/workspaces/%s/tools", base, aliceWS), nil)
+	req.Header.Set("Authorization", "Bearer "+bob.token)
+	resp, _ := http.DefaultClient.Do(req)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("cross-tenant access: expected 404, got %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	// Alice can (sanity check).
+	_ = alice.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", aliceWS))
+}

@@ -1,0 +1,124 @@
+<div align="center">
+
+# Conduit
+
+**Turn any REST API into a hosted MCP server — no code, no separate server to run.**
+
+Upload an OpenAPI spec, configure auth, and get a live Model Context Protocol
+endpoint that Claude, Cursor, Codex, and other agents can use immediately.
+
+[Quickstart](#quickstart) · [Architecture](docs/architecture.md) · [Docs](docs/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+---
+
+```
+   REST API  ──▶  Conduit  ──▶  Hosted MCP Server  ──▶  Claude / Cursor / Codex / Agents
+                 (you are here)
+```
+
+Conduit is an open-source SaaS in the spirit of Supabase, Appwrite, and Dokploy:
+run it yourself (OSS edition) or use the managed edition. A **single** Conduit
+process serves every workspace — there is no per-customer MCP server to deploy.
+
+## Features
+
+- **OpenAPI import** — OpenAPI 3.x and Swagger 2.0, via file upload, paste, or URL.
+- **Automatic tool generation** — `GET /users` → `get_users`, with input/output schemas.
+- **Dynamic multi-tenant runtime** — tool calls are translated to authenticated REST calls at request time.
+- **Auth providers** — API key, Bearer, Basic, OAuth2 client credentials, custom headers.
+- **Secrets encrypted at rest** — AES-256-GCM; secrets never reach the frontend.
+- **Tool management** — enable/disable, rename, edit descriptions, preview schemas.
+- **API testing & Playground** — run tools and inspect request/response/headers/status/latency.
+- **Analytics** — requests/day, success rate, latency, most-used tools.
+- **Multi-tenant security** — every query is workspace-scoped; cross-tenant access is blocked.
+
+## Quickstart
+
+Requirements: Docker (and Docker Compose).
+
+```bash
+git clone https://github.com/conduithq/conduit.git
+cd conduit
+cp .env.example .env
+
+# Generate a master encryption key and put it in .env as CONDUIT_MASTER_KEY:
+docker run --rm golang:1.25-alpine sh -c 'cd /tmp && true'  # (or use `make gen-key` with Go installed)
+make gen-key   # if you have Go locally
+
+docker compose up --build
+```
+
+Then open:
+
+- Dashboard: <http://localhost:3000>
+- API & MCP: <http://localhost:8080>
+
+Create an account → create a workspace → add an integration → import a spec →
+configure auth → your MCP endpoint is live at:
+
+```
+http://localhost:8080/mcp/<your-workspace-slug>
+```
+
+### Use it from an agent
+
+Point any MCP client at the streamable-HTTP endpoint. Example (Claude Desktop / Code):
+
+```json
+{
+  "mcpServers": {
+    "my-api": {
+      "type": "streamable-http",
+      "url": "http://localhost:8080/mcp/acme-inc-ab12"
+    }
+  }
+}
+```
+
+See [docs/mcp-usage.md](docs/mcp-usage.md) for more clients.
+
+## Tech stack
+
+| Layer       | Technology |
+|-------------|------------|
+| Frontend    | Next.js 16, React, TypeScript, Tailwind, shadcn/ui, TanStack Query, React Hook Form, Zod |
+| Backend     | Go 1.25, Gin, PostgreSQL, Redis, [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) |
+| Infra       | Docker, docker-compose |
+
+## Repository layout
+
+```
+apps/
+  api/         Go entrypoint (dashboard API + MCP endpoint)
+  web/         Next.js dashboard
+internal/
+  config/      env configuration
+  connector/   source-parser interface (extension seam for GraphQL/gRPC/…)
+  openapi/     OpenAPI 3.x / Swagger 2.0 parser + tool generation
+  auth/        outbound auth strategy providers
+  secrets/     AES-256-GCM encryption
+  mcp/         executor + multi-tenant MCP runtime
+  store/       Postgres persistence (workspace-scoped)
+  server/      Gin HTTP handlers + middleware
+migrations/    golang-migrate SQL + embedded auto-migrator
+deployments/   Dockerfiles
+docs/          documentation
+examples/      sample specs
+```
+
+## Documentation
+
+- [Installation](docs/installation.md)
+- [Docker setup](docs/docker.md)
+- [Local development](docs/local-development.md)
+- [Creating integrations](docs/creating-integrations.md)
+- [MCP usage](docs/mcp-usage.md)
+- [Security model](docs/security-model.md)
+- [Authentication providers](docs/authentication-providers.md)
+- [Architecture](docs/architecture.md)
+
+## License
+
+[MIT](LICENSE) © The Conduit Authors

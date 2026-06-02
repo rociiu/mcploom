@@ -1,0 +1,150 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/conduithq/conduit/internal/auth"
+	"github.com/conduithq/conduit/internal/domain"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+const toolColumns = `id, workspace_id, integration_id, name, description, enabled,
+	method, path_template, input_schema, output_schema, param_locations, created_at, updated_at`
+
+// scanTool reads a single tool from a row-like scanner.
+func scanTool(row pgx.Row) (domain.Tool, error) {
+	var (
+		t         domain.Tool
+		input     []byte
+		output    []byte
+		locations []byte
+	)
+	err := row.Scan(
+		&t.ID, &t.WorkspaceID, &t.IntegrationID, &t.Name, &t.Description, &t.Enabled,
+		&t.Method, &t.PathTemplate, &input, &output, &locations, &t.CreatedAt, &t.UpdatedAt,
+	)
+	if err != nil {
+		return domain.Tool{}, err
+	}
+	t.InputSchema = json.RawMessage(input)
+	if len(output) > 0 {
+		t.OutputSchema = json.RawMessage(output)
+	}
+	if len(locations) > 0 {
+		_ = json.Unmarshal(locations, &t.ParamLocations)
+	}
+	if t.ParamLocations == nil {
+		t.ParamLocations = map[string]domain.ParamLocation{}
+	}
+	return t, nil
+}
+
+// ListTools returns all tools in a workspace.
+func (s *Store) ListTools(ctx context.Context, workspaceID uuid.UUID) ([]domain.Tool, error) {
+	return s.queryTools(ctx,
+		`SELECT `+toolColumns+` FROM tools WHERE workspace_id = $1 ORDER BY name`, workspaceID)
+}
+
+// ListEnabledTools returns enabled tools in a workspace (used by the runtime).
+func (s *Store) ListEnabledTools(ctx context.Context, workspaceID uuid.UUID) ([]domain.Tool, error) {
+	return s.queryTools(ctx,
+		`SELECT `+toolColumns+` FROM tools WHERE workspace_id = $1 AND enabled = TRUE ORDER BY name`, workspaceID)
+}
+
+func (s *Store) queryTools(ctx context.Context, query string, args ...any) ([]domain.Tool, error) {
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: list tools: %w", err)
+	}
+	defer rows.Close()
+
+	var out []domain.Tool
+	for rows.Next() {
+		t, err := scanTool(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// GetTool returns one tool scoped to its workspace.
+func (s *Store) GetTool(ctx context.Context, workspaceID, toolID uuid.UUID) (domain.Tool, error) {
+	t, err := scanTool(s.pool.QueryRow(ctx,
+		`SELECT `+toolColumns+` FROM tools WHERE id = $1 AND workspace_id = $2`, toolID, workspaceID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Tool{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.Tool{}, fmt.Errorf("store: get tool: %w", err)
+	}
+	return t, nil
+}
+
+// ToolUpdate carries the mutable fields of a tool. Nil fields are left
+// unchanged.
+type ToolUpdate struct {
+	Name        *string
+	Description *string
+	Enabled     *bool
+}
+
+// UpdateTool applies a partial update to a tool, scoped to its workspace.
+func (s *Store) UpdateTool(ctx context.Context, workspaceID, toolID uuid.UUID, upd ToolUpdate) (domain.Tool, error) {
+	t, err := scanTool(s.pool.QueryRow(ctx,
+		`UPDATE tools SET
+		    name        = COALESCE($3, name),
+		    description = COALESCE($4, description),
+		    enabled     = COALESCE($5, enabled),
+		    updated_at  = now()
+		 WHERE id = $1 AND workspace_id = $2
+		 RETURNING `+toolColumns,
+		toolID, workspaceID, upd.Name, upd.Description, upd.Enabled))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Tool{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.Tool{}, fmt.Errorf("store: update tool: %w", err)
+	}
+	return t, nil
+}
+
+// --- mcp.ToolSource implementation -----------------------------------------
+
+// ResolveExecution returns the upstream base URL and a ready auth provider for
+// a tool. It decrypts the integration's auth profile server-side; secrets never
+// leave this method.
+func (s *Store) ResolveExecution(ctx context.Context, tool domain.Tool) (string, auth.AuthProvider, error) {
+	integration, err := s.GetIntegration(ctx, tool.WorkspaceID, tool.IntegrationID)
+	if err != nil {
+		return "", nil, err
+	}
+	profile, err := s.getAuthProfileDecrypted(ctx, tool.IntegrationID)
+	if err != nil {
+		return "", nil, err
+	}
+	provider, err := auth.Build(profile.Type, profile.ConfigJSON)
+	if err != nil {
+		return "", nil, fmt.Errorf("store: build auth provider: %w", err)
+	}
+	return integration.BaseURL, provider, nil
+}
+
+// RecordInvocation persists analytics for a completed tool call. It is
+// best-effort: the runtime ignores the error so analytics never break a call.
+func (s *Store) RecordInvocation(ctx context.Context, inv domain.ToolInvocation) {
+	var toolID any
+	if inv.ToolID != uuid.Nil {
+		toolID = inv.ToolID
+	}
+	_, _ = s.pool.Exec(ctx,
+		`INSERT INTO tool_invocations
+		   (workspace_id, tool_id, tool_name, status_code, success, latency_ms, error)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		inv.WorkspaceID, toolID, inv.ToolName, inv.StatusCode, inv.Success, inv.LatencyMS, inv.Error)
+}

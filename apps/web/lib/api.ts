@@ -1,0 +1,134 @@
+// Typed client for the Conduit API. All dashboard data access goes through here
+// so auth, base URL, and error handling live in one place.
+
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+
+const TOKEN_KEY = "conduit_token";
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  if (token) window.localStorage.setItem(TOKEN_KEY, token);
+  else window.localStorage.removeItem(TOKEN_KEY);
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  let payload: BodyInit | undefined;
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+
+  const res = await fetch(`${API_URL}${path}`, { method, headers, body: payload });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error ?? res.statusText);
+  }
+  return data as T;
+}
+
+export const api = {
+  get: <T>(p: string) => request<T>("GET", p),
+  post: <T>(p: string, b?: unknown) => request<T>("POST", p, b),
+  put: <T>(p: string, b?: unknown) => request<T>("PUT", p, b),
+  patch: <T>(p: string, b?: unknown) => request<T>("PATCH", p, b),
+};
+
+// --- Domain types (mirror internal/domain) ---
+
+export interface User { id: string; email: string; name: string; }
+export interface Workspace { id: string; name: string; slug: string; }
+export interface Integration {
+  id: string; workspace_id: string; name: string;
+  source_type: string; base_url: string; created_at: string;
+}
+export type ParamLocation = "path" | "query" | "header" | "body";
+export interface Tool {
+  id: string; name: string; description: string; enabled: boolean;
+  method: string; path_template: string;
+  input_schema: unknown; output_schema?: unknown;
+  param_locations: Record<string, ParamLocation>;
+}
+export interface RunResult {
+  status_code: number;
+  headers: Record<string, string>;
+  body?: unknown;
+  raw_body?: string;
+  latency_ms: number;
+  request: { method: string; url: string; headers: Record<string, string>; body?: string };
+}
+export interface AnalyticsSummary {
+  total_requests: number; success_rate: number; avg_latency_ms: number; error_count: number;
+}
+export interface ToolUsage { tool_name: string; requests: number; success_rate: number; }
+
+// --- Endpoints ---
+
+export const authApi = {
+  register: (b: { email: string; name: string; password: string }) =>
+    api.post<{ token: string; user: User }>("/api/v1/auth/register", b),
+  login: (b: { email: string; password: string }) =>
+    api.post<{ token: string; user: User }>("/api/v1/auth/login", b),
+  me: () => api.get<{ user: User; workspaces: Workspace[] }>("/api/v1/me"),
+};
+
+export const workspaceApi = {
+  list: () => api.get<{ workspaces: Workspace[] }>("/api/v1/workspaces"),
+  create: (name: string) =>
+    api.post<{ workspace: Workspace }>("/api/v1/workspaces", { name }),
+  endpoint: (ws: string) =>
+    api.get<{ url: string; endpoint: { enabled: boolean; public_id: string } }>(
+      `/api/v1/workspaces/${ws}/endpoint`,
+    ),
+};
+
+const w = (ws: string) => `/api/v1/workspaces/${ws}`;
+
+export const integrationApi = {
+  list: (ws: string) => api.get<{ integrations: Integration[] }>(`${w(ws)}/integrations`),
+  create: (ws: string, b: { name: string; base_url?: string }) =>
+    api.post<{ integration: Integration }>(`${w(ws)}/integrations`, b),
+  import: (ws: string, id: string, b: { spec?: string; url?: string }) =>
+    api.post<{ title: string; base_url: string; tools_generated: number; tool_names: string[] }>(
+      `${w(ws)}/integrations/${id}/import`, b),
+  configureAuth: (ws: string, id: string, b: { type: string; config: unknown }) =>
+    api.put<{ type: string; status: string }>(`${w(ws)}/integrations/${id}/auth`, b),
+};
+
+export const toolApi = {
+  list: (ws: string) => api.get<{ tools: Tool[] }>(`${w(ws)}/tools`),
+  get: (ws: string, id: string) => api.get<{ tool: Tool }>(`${w(ws)}/tools/${id}`),
+  update: (ws: string, id: string, b: Partial<Pick<Tool, "name" | "description" | "enabled">>) =>
+    api.patch<{ tool: Tool }>(`${w(ws)}/tools/${id}`, b),
+  run: (ws: string, id: string, args: Record<string, unknown>) =>
+    api.post<{ result: RunResult }>(`${w(ws)}/tools/${id}/run`, { arguments: args }),
+};
+
+export const analyticsApi = {
+  summary: (ws: string) => api.get<{ summary: AnalyticsSummary }>(`${w(ws)}/analytics/summary`),
+  topTools: (ws: string) => api.get<{ top_tools: ToolUsage[] }>(`${w(ws)}/analytics/top-tools`),
+  timeseries: (ws: string) =>
+    api.get<{ timeseries: { day: string; requests: number; errors: number }[] }>(
+      `${w(ws)}/analytics/timeseries`),
+};

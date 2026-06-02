@@ -1,0 +1,233 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/conduithq/conduit/internal/connector"
+	"github.com/conduithq/conduit/internal/domain"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// CreateIntegration inserts an integration scoped to a workspace.
+func (s *Store) CreateIntegration(ctx context.Context, workspaceID uuid.UUID, name string, sourceType domain.SourceType, baseURL string, spec json.RawMessage) (domain.Integration, error) {
+	if sourceType == "" {
+		sourceType = domain.SourceREST
+	}
+	var in domain.Integration
+	err := s.pool.QueryRow(ctx,
+		`INSERT INTO integrations (workspace_id, name, source_type, base_url, openapi_spec)
+		 VALUES ($1, $2, $3, $4, $5)
+		 RETURNING id, workspace_id, name, source_type, base_url, created_at`,
+		workspaceID, name, sourceType, baseURL, nullJSON(spec),
+	).Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt)
+	if err != nil {
+		return domain.Integration{}, fmt.Errorf("store: create integration: %w", err)
+	}
+	return in, nil
+}
+
+// ListIntegrations returns all integrations in a workspace.
+func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID) ([]domain.Integration, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT id, workspace_id, name, source_type, base_url, created_at
+		 FROM integrations WHERE workspace_id = $1 ORDER BY created_at DESC`, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list integrations: %w", err)
+	}
+	defer rows.Close()
+
+	var out []domain.Integration
+	for rows.Next() {
+		var in domain.Integration
+		if err := rows.Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, rows.Err()
+}
+
+// GetIntegration returns a single integration, scoped to its workspace.
+func (s *Store) GetIntegration(ctx context.Context, workspaceID, integrationID uuid.UUID) (domain.Integration, error) {
+	var in domain.Integration
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, workspace_id, name, source_type, base_url, created_at
+		 FROM integrations WHERE id = $1 AND workspace_id = $2`,
+		integrationID, workspaceID).
+		Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Integration{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.Integration{}, fmt.Errorf("store: get integration: %w", err)
+	}
+	return in, nil
+}
+
+// SaveSpec persists the raw spec and (optionally) updates the base URL, scoped
+// to the workspace. An empty baseURL leaves the existing value unchanged.
+func (s *Store) SaveSpec(ctx context.Context, workspaceID, integrationID uuid.UUID, spec json.RawMessage, baseURL string) error {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE integrations
+		 SET openapi_spec = $1,
+		     base_url = CASE WHEN $2 <> '' THEN $2 ELSE base_url END
+		 WHERE id = $3 AND workspace_id = $4`,
+		nullJSON(spec), baseURL, integrationID, workspaceID)
+	if err != nil {
+		return fmt.Errorf("store: save spec: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// UpdateBaseURL sets the integration base URL (e.g. after spec import).
+func (s *Store) UpdateBaseURL(ctx context.Context, workspaceID, integrationID uuid.UUID, baseURL string) error {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE integrations SET base_url = $1 WHERE id = $2 AND workspace_id = $3`,
+		baseURL, integrationID, workspaceID)
+	if err != nil {
+		return fmt.Errorf("store: update base url: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// --- Auth profiles ---------------------------------------------------------
+
+// UpsertAuthProfile stores the (encrypted) auth configuration for an
+// integration. The plaintext config is encrypted with AES-256-GCM before it
+// ever touches the database.
+func (s *Store) UpsertAuthProfile(ctx context.Context, workspaceID, integrationID uuid.UUID, authType domain.AuthType, config json.RawMessage) error {
+	// Verify the integration belongs to the workspace before writing.
+	if _, err := s.GetIntegration(ctx, workspaceID, integrationID); err != nil {
+		return err
+	}
+
+	encrypted := ""
+	if len(config) > 0 {
+		var err error
+		encrypted, err = s.cipher.Encrypt(config)
+		if err != nil {
+			return fmt.Errorf("store: encrypt auth config: %w", err)
+		}
+	}
+
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO auth_profiles (integration_id, type, config_encrypted)
+		 VALUES ($1, $2, $3)
+		 ON CONFLICT (integration_id)
+		 DO UPDATE SET type = EXCLUDED.type, config_encrypted = EXCLUDED.config_encrypted, updated_at = now()`,
+		integrationID, authType, encrypted)
+	if err != nil {
+		return fmt.Errorf("store: upsert auth profile: %w", err)
+	}
+	return nil
+}
+
+// getAuthProfileDecrypted returns the decrypted auth profile for an
+// integration. It is unexported because decrypted secrets must never leave the
+// server; the HTTP layer only ever reports the auth *type*, never the config.
+func (s *Store) getAuthProfileDecrypted(ctx context.Context, integrationID uuid.UUID) (domain.AuthProfile, error) {
+	var (
+		p         domain.AuthProfile
+		encrypted string
+	)
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, integration_id, type, config_encrypted
+		 FROM auth_profiles WHERE integration_id = $1`, integrationID).
+		Scan(&p.ID, &p.IntegrationID, &p.Type, &encrypted)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// No profile configured -> treat as unauthenticated.
+		return domain.AuthProfile{IntegrationID: integrationID, Type: domain.AuthNone}, nil
+	}
+	if err != nil {
+		return domain.AuthProfile{}, fmt.Errorf("store: get auth profile: %w", err)
+	}
+	if encrypted != "" {
+		plain, err := s.cipher.Decrypt(encrypted)
+		if err != nil {
+			return domain.AuthProfile{}, fmt.Errorf("store: decrypt auth config: %w", err)
+		}
+		p.ConfigJSON = plain
+	}
+	return p, nil
+}
+
+// AuthType returns the configured auth type for an integration (safe to expose;
+// contains no secrets).
+func (s *Store) AuthType(ctx context.Context, workspaceID, integrationID uuid.UUID) (domain.AuthType, error) {
+	if _, err := s.GetIntegration(ctx, workspaceID, integrationID); err != nil {
+		return "", err
+	}
+	var t domain.AuthType
+	err := s.pool.QueryRow(ctx,
+		`SELECT type FROM auth_profiles WHERE integration_id = $1`, integrationID).Scan(&t)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.AuthNone, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: get auth type: %w", err)
+	}
+	return t, nil
+}
+
+// --- Tool generation persistence -------------------------------------------
+
+// ReplaceTools regenerates the tool set for an integration from a parsed spec,
+// in a single transaction. Existing tools for the integration are removed and
+// replaced. Returns the number of tools written.
+func (s *Store) ReplaceTools(ctx context.Context, workspaceID, integrationID uuid.UUID, spec *connector.Spec) (int, error) {
+	if _, err := s.GetIntegration(ctx, workspaceID, integrationID); err != nil {
+		return 0, err
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM tools WHERE integration_id = $1 AND workspace_id = $2`,
+		integrationID, workspaceID); err != nil {
+		return 0, fmt.Errorf("store: clear tools: %w", err)
+	}
+
+	for _, t := range spec.Tools {
+		locations, _ := json.Marshal(t.ParamLocations)
+		input := t.InputSchema
+		if len(input) == 0 {
+			input = json.RawMessage(`{"type":"object","properties":{}}`)
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO tools
+			   (workspace_id, integration_id, name, description, enabled, method, path_template, input_schema, output_schema, param_locations)
+			 VALUES ($1, $2, $3, $4, TRUE, $5, $6, $7, $8, $9)`,
+			workspaceID, integrationID, t.Name, t.Description, string(t.Method), t.PathTemplate,
+			string(input), nullJSON(t.OutputSchema), string(locations),
+		); err != nil {
+			return 0, fmt.Errorf("store: insert tool %q: %w", t.Name, err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return len(spec.Tools), nil
+}
+
+// nullJSON converts an empty raw message to a SQL NULL.
+func nullJSON(b json.RawMessage) any {
+	if len(b) == 0 {
+		return nil
+	}
+	return string(b)
+}

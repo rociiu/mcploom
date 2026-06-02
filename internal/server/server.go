@@ -1,0 +1,131 @@
+// Package server wires Conduit's HTTP surface: the JSON dashboard API and the
+// public multi-tenant MCP endpoint. It depends only on the store, the MCP
+// runtime, and the parser registry, so transport concerns stay isolated from
+// domain logic.
+package server
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/conduithq/conduit/internal/config"
+	"github.com/conduithq/conduit/internal/connector"
+	"github.com/conduithq/conduit/internal/mcp"
+	"github.com/conduithq/conduit/internal/store"
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+)
+
+// Server holds the HTTP server's dependencies.
+type Server struct {
+	cfg      *config.Config
+	store    *store.Store
+	runtime  *mcp.Runtime
+	executor *mcp.Executor
+	parsers  *connector.Registry
+	engine   *gin.Engine
+}
+
+// New constructs a Server and registers all routes.
+func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mcp.Executor, parsers *connector.Registry) *Server {
+	if cfg.IsProduction() {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	s := &Server{
+		cfg:      cfg,
+		store:    st,
+		runtime:  runtime,
+		executor: executor,
+		parsers:  parsers,
+		engine:   gin.New(),
+	}
+	s.routes()
+	return s
+}
+
+// Handler returns the underlying http.Handler (useful for tests).
+func (s *Server) Handler() http.Handler { return s.engine }
+
+// Run starts the HTTP server and blocks.
+func (s *Server) Run() error {
+	srv := &http.Server{
+		Addr:              s.cfg.HTTPAddr,
+		Handler:           s.engine,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	return srv.ListenAndServe()
+}
+
+func (s *Server) routes() {
+	s.engine.Use(gin.Logger(), gin.Recovery())
+	s.engine.Use(cors.New(cors.Config{
+		AllowOrigins:     s.cfg.CORSOrigins,
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowCredentials: true,
+		MaxAge:           12 * time.Hour,
+	}))
+
+	s.engine.GET("/healthz", s.handleHealth)
+
+	// Public MCP endpoint: https://host/mcp/{workspace_slug}
+	s.engine.Any("/mcp/:slug", s.handleMCP)
+
+	api := s.engine.Group("/api/v1")
+	{
+		api.POST("/auth/register", s.handleRegister)
+		api.POST("/auth/login", s.handleLogin)
+	}
+
+	authed := api.Group("")
+	authed.Use(s.requireAuth())
+	{
+		authed.GET("/me", s.handleMe)
+		authed.GET("/workspaces", s.handleListWorkspaces)
+		authed.POST("/workspaces", s.handleCreateWorkspace)
+	}
+
+	// Workspace-scoped routes. requireWorkspace enforces that the authenticated
+	// user is a member of :workspaceID before any handler runs.
+	ws := authed.Group("/workspaces/:workspaceID")
+	ws.Use(s.requireWorkspace())
+	{
+		ws.GET("/endpoint", s.handleGetEndpoint)
+
+		ws.GET("/integrations", s.handleListIntegrations)
+		ws.POST("/integrations", s.handleCreateIntegration)
+		ws.POST("/integrations/:integrationID/import", s.handleImportSpec)
+		ws.PUT("/integrations/:integrationID/auth", s.handleConfigureAuth)
+
+		ws.GET("/tools", s.handleListTools)
+		ws.GET("/tools/:toolID", s.handleGetTool)
+		ws.PATCH("/tools/:toolID", s.handleUpdateTool)
+		ws.POST("/tools/:toolID/run", s.handleRunTool)
+
+		ws.GET("/analytics/summary", s.handleAnalyticsSummary)
+		ws.GET("/analytics/timeseries", s.handleAnalyticsTimeseries)
+		ws.GET("/analytics/top-tools", s.handleTopTools)
+	}
+}
+
+func (s *Server) handleHealth(c *gin.Context) {
+	if err := s.store.Pool().Ping(c.Request.Context()); err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unhealthy", "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+// --- small response helpers ------------------------------------------------
+
+func badRequest(c *gin.Context, msg string) {
+	c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": msg})
+}
+
+func serverError(c *gin.Context, err error) {
+	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+}
+
+func notFound(c *gin.Context, msg string) {
+	c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": msg})
+}

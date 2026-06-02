@@ -1,0 +1,94 @@
+# Creating Integrations
+
+An **integration** wraps one upstream API and produces a set of MCP tools. The
+dashboard walks you through a four-step wizard; this page documents the same
+flow via the API.
+
+All routes are workspace-scoped and require a `Bearer <jwt>` from login.
+
+## Step 1 — Create the integration
+
+```http
+POST /api/v1/workspaces/{workspaceID}/integrations
+{ "name": "Acme API", "base_url": "https://api.acme.com", "source_type": "rest" }
+```
+
+`base_url` is optional — if your spec declares a server URL, Conduit uses it.
+`source_type` defaults to `rest`.
+
+## Step 2 — Import the spec (and generate tools)
+
+Provide the spec inline, by URL, or as a file upload.
+
+```http
+POST /api/v1/workspaces/{workspaceID}/integrations/{integrationID}/import
+{ "spec": "<openapi json or yaml>" }
+```
+
+```http
+POST .../import
+{ "url": "https://api.acme.com/openapi.json" }
+```
+
+```bash
+curl -F file=@openapi.yaml \
+  -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8080/api/v1/workspaces/$WS/integrations/$INT/import
+```
+
+Response:
+
+```json
+{ "title": "Acme", "base_url": "https://api.acme.com",
+  "tools_generated": 12, "tool_names": ["get_users", "create_users", ...] }
+```
+
+Tool names follow these rules:
+
+| Method | Prefix   | `GET /users` → |
+|--------|----------|----------------|
+| GET    | `get_`   | `get_users` |
+| POST   | `create_`| `create_users` |
+| PUT    | `update_`| `update_users` |
+| PATCH  | `patch_` | `patch_users` |
+| DELETE | `delete_`| `delete_users` |
+
+Path parameters append `_by_<param>` (e.g. `GET /users/{id}` → `get_users_by_id`).
+
+## Step 3 — Configure authentication
+
+See [authentication-providers.md](authentication-providers.md).
+
+```http
+PUT .../integrations/{integrationID}/auth
+{ "type": "bearer", "config": { "token": "..." } }
+```
+
+## Step 4 — Publish
+
+The MCP endpoint is provisioned and enabled when the workspace is created, so as
+soon as tools exist they are live at:
+
+```
+{CONDUIT_PUBLIC_BASE_URL}/mcp/{workspace_slug}
+```
+
+Fetch the exact URL with:
+
+```http
+GET /api/v1/workspaces/{workspaceID}/endpoint
+```
+
+## Managing tools
+
+- `GET    .../tools` — list
+- `GET    .../tools/{toolID}` — detail (includes input/output schema)
+- `PATCH  .../tools/{toolID}` — `{ "enabled": false }`, `{ "name": "..." }`, `{ "description": "..." }`
+- `POST   .../tools/{toolID}/run` — `{ "arguments": { ... } }` (returns request/response/headers/status/latency)
+
+Editing or disabling a tool immediately updates the live MCP server.
+
+## Re-importing
+
+Re-running import replaces the integration's tools with the freshly generated
+set (in a single transaction), so iterating on a spec is safe.

@@ -1,0 +1,56 @@
+# Conduit Roadmap
+
+This roadmap is directional, not a commitment. The guiding principle: **adding a
+new upstream source type should never require refactoring storage, the MCP
+runtime, or the dashboard.** That is enforced by the `connector.Parser`
+interface — every source type translates its native description into the same
+`connector.ToolBlueprint` shape.
+
+## Now (0.1.x) — shipped
+
+- [x] OpenAPI 3.x and Swagger 2.0 import (file, paste, URL)
+- [x] Automatic tool generation with verb-based naming
+- [x] Dynamic, multi-tenant MCP runtime (no per-tenant servers)
+- [x] Auth providers: API key, Bearer, Basic, OAuth2 client credentials, custom headers
+- [x] AES-256-GCM secrets encryption at rest
+- [x] Tool management (enable/disable/rename/edit/preview)
+- [x] API testing ("Run Tool") with full request/response trace
+- [x] Analytics: requests, success rate, latency, top tools
+- [x] Workspace-scoped multi-tenant security
+- [x] Docker-first local development
+
+## Next (0.2.x)
+
+- [ ] MCP endpoint auth (per-endpoint API keys / signed tokens)
+- [ ] Per-workspace and per-tool rate limiting (Redis-backed)
+- [ ] Response transformation / field filtering per tool
+- [ ] Pagination helpers for list endpoints
+- [ ] Webhook → MCP (expose webhooks as callable tools + event streams)
+- [ ] Audit log UI
+
+## Later
+
+- [ ] **GraphQL → MCP** — implement `connector.Parser` for GraphQL SDL;
+      operations become tools, variables become arguments.
+- [ ] **gRPC → MCP** — parse `.proto`/reflection; RPCs become tools.
+- [ ] **SOAP → MCP** — parse WSDL; operations become tools.
+- [ ] **Database → MCP** — curated SQL queries / views exposed as read tools.
+- [ ] Team management & RBAC (invite members, roles beyond owner)
+- [ ] Managed SaaS edition (billing, usage metering, org hierarchy)
+- [ ] Tool versioning & change review before publish
+- [ ] OpenTelemetry tracing across the gateway
+
+## How source connectors plug in
+
+```go
+// 1. Implement the interface.
+type GraphQLParser struct{}
+func (GraphQLParser) SourceType() domain.SourceType { return domain.SourceGraphQL }
+func (GraphQLParser) Parse(ctx context.Context, raw []byte) (*connector.Spec, error) { ... }
+
+// 2. Register it at startup (apps/api/main.go).
+parsers.Register(graphql.New())
+```
+
+No other layer changes. The runtime already knows how to advertise and execute
+any `ToolBlueprint`.

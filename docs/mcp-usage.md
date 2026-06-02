@@ -1,0 +1,76 @@
+# MCP Usage
+
+Once an integration is published, your workspace has a live MCP server at:
+
+```
+{CONDUIT_PUBLIC_BASE_URL}/mcp/{workspace_slug}
+```
+
+It speaks MCP over **streamable HTTP** (JSON-RPC 2.0). Every enabled tool in the
+workspace is advertised; calling one proxies to the upstream REST API with auth
+injected.
+
+## Quick check with curl
+
+List tools:
+
+```bash
+curl -s http://localhost:8080/mcp/acme-inc-ab12 \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+Call a tool:
+
+```bash
+curl -s http://localhost:8080/mcp/acme-inc-ab12 \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call",
+       "params":{"name":"get_users_by_id","arguments":{"id":"123"}}}'
+```
+
+## Claude Desktop / Claude Code
+
+```json
+{
+  "mcpServers": {
+    "acme": {
+      "type": "streamable-http",
+      "url": "http://localhost:8080/mcp/acme-inc-ab12"
+    }
+  }
+}
+```
+
+## Cursor
+
+In `~/.cursor/mcp.json` (or project `.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "acme": { "url": "http://localhost:8080/mcp/acme-inc-ab12" }
+  }
+}
+```
+
+## OpenAI Agents / other SDKs
+
+Any client that supports MCP streamable HTTP can connect using the endpoint URL.
+Conduit runs in stateless mode, so no session bootstrap is required beyond the
+standard MCP `initialize` handshake the client performs.
+
+## The Playground
+
+The dashboard's **Playground** (`/dashboard/playground`) lists your tools, shows
+their JSON schemas, lets you fill arguments, and executes them — displaying the
+request, response, headers, status, and latency. It uses the same execution path
+as the MCP runtime, so what you see in the Playground is what an agent gets.
+
+## Notes
+
+- Disabled tools and disabled endpoints are not served.
+- The endpoint slug is effectively a secret in 0.1.x — see
+  [security-model.md](security-model.md) for the hardening roadmap.

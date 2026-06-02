@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* Dark mode driven by a `.dark` class on <html> (managed by next-themes). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg: hsl(0 0% 100%);
+  --color-fg: hsl(240 10% 4%);
+  --color-muted: hsl(240 5% 96%);
+  --color-muted-fg: hsl(240 4% 46%);
+  --color-border: hsl(240 6% 90%);
+  --color-card: hsl(0 0% 100%);
+  --color-primary: hsl(243 75% 59%);
+  --color-primary-fg: hsl(0 0% 100%);
+  --color-success: hsl(142 71% 45%);
+  --color-danger: hsl(0 72% 51%);
+  --radius: 0.75rem;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.dark {
+  --color-bg: hsl(240 10% 4%);
+  --color-fg: hsl(0 0% 98%);
+  --color-muted: hsl(240 6% 12%);
+  --color-muted-fg: hsl(240 5% 65%);
+  --color-border: hsl(240 5% 18%);
+  --color-card: hsl(240 8% 7%);
+  --color-primary: hsl(243 75% 66%);
+  --color-primary-fg: hsl(0 0% 100%);
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle grid backdrop for marketing/hero sections. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-border) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 60%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}

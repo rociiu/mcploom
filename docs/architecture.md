@@ -1,0 +1,78 @@
+# Architecture
+
+Conduit is a single Go process that exposes two HTTP surfaces:
+
+1. **Dashboard API** (`/api/v1/...`) — JSON, authenticated with a JWT session.
+2. **MCP endpoint** (`/mcp/{workspace_slug}`) — the public, multi-tenant MCP
+   server consumed by agents.
+
+```
+                         ┌──────────────────────────────────────────┐
+   Browser  ── JWT ─────▶│  Gin HTTP server (internal/server)        │
+                         │   • auth + workspace-scoping middleware   │
+                         │   • REST handlers (CRUD, import, run)     │
+   AI Agent ── MCP ─────▶│   • /mcp/:slug → MCP runtime              │
+                         └───────────────┬──────────────────────────┘
+                                         │
+        ┌────────────────────────────────┼─────────────────────────────┐
+        ▼                                ▼                              ▼
+ connector.Registry              mcp.Runtime (multi-tenant)      store.Store (pgx)
+ (openapi.Parser, …)              • per-workspace mcp-go server   • workspace-scoped
+        │                          • cache + invalidation          queries
+        ▼                                │                          • encrypts auth
+ connector.Spec /                        ▼                            via secrets
+ ToolBlueprint                    mcp.Executor ──HTTP──▶ Upstream REST API
+                                  + auth.AuthProvider (injects credentials)
+```
+
+## Layers
+
+| Package | Responsibility | Depends on |
+|---------|----------------|------------|
+| `domain` | Entities (User, Workspace, Integration, Tool, …) | — |
+| `connector` | `Parser` interface + `ToolBlueprint`/`Spec` + registry | `domain` |
+| `openapi` | OpenAPI/Swagger parser + tool generation | `connector`, `domain` |
+| `auth` | Outbound auth strategy providers | `domain` |
+| `secrets` | AES-256-GCM encrypt/decrypt | stdlib |
+| `mcp` | Executor (tool→HTTP) + multi-tenant runtime | `auth`, `domain`, mcp-go |
+| `store` | Postgres persistence; implements `mcp.ToolSource` | everything above |
+| `config` | Env configuration | stdlib |
+| `server` | Gin handlers + middleware | everything |
+
+Dependencies point inward: `domain` knows nothing about HTTP or SQL.
+
+## Key design decisions
+
+### One runtime, every tenant
+There is no per-customer MCP server. `mcp.Runtime` lazily builds a `mcp-go`
+server per workspace from that workspace's enabled tools and caches it. Any
+mutation (import, auth change, tool edit) calls `Runtime.Invalidate` so the next
+request rebuilds with fresh definitions. The streamable HTTP transport runs in
+**stateless** mode, so the gateway scales horizontally.
+
+### Source-agnostic tools
+Every upstream type produces the same `connector.ToolBlueprint`. The runtime and
+storage never learn what an OpenAPI spec is — they only handle blueprints. This
+is the seam that lets GraphQL/gRPC/SOAP/etc. be added later by implementing one
+interface (see [ROADMAP.md](../ROADMAP.md)).
+
+### Strategy-pattern auth
+`auth.AuthProvider.Apply(ctx, *http.Request)` mutates the outbound request.
+OAuth2 client-credentials fetches and caches tokens; static strategies just set
+headers/query. The executor is agnostic to which one it holds.
+
+### Tenancy as an invariant
+Every store method that touches workspace-owned data takes a `workspaceID` and
+filters on it. The dashboard API enforces membership in `requireWorkspace`
+middleware. There is intentionally no "get tool by id" without a workspace
+filter, so cross-tenant access is structurally hard, not just discouraged.
+
+## Request lifecycle: an MCP tool call
+
+1. Agent `POST /mcp/acme-inc-ab12` with a `tools/call` JSON-RPC request.
+2. `handleMCP` resolves the slug → workspace, checks the endpoint is enabled.
+3. `Runtime.HandlerFor` returns the cached `mcp-go` server (building if needed).
+4. The tool handler calls `store.ResolveExecution` → base URL + decrypted auth provider.
+5. `Executor.Execute` builds the URL (path/query substitution), JSON body,
+   injects auth, performs the call, captures latency.
+6. The invocation is recorded for analytics; the response is returned to the agent.

@@ -1,0 +1,136 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/conduithq/conduit/internal/domain"
+	"github.com/conduithq/conduit/internal/mcp"
+	"github.com/conduithq/conduit/internal/store"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+func (s *Server) handleListTools(c *gin.Context) {
+	tools, err := s.store.ListTools(c.Request.Context(), currentWorkspace(c))
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tools": tools})
+}
+
+func (s *Server) handleGetTool(c *gin.Context) {
+	toolID, err := uuid.Parse(c.Param("toolID"))
+	if err != nil {
+		badRequest(c, "invalid tool id")
+		return
+	}
+	tool, err := s.store.GetTool(c.Request.Context(), currentWorkspace(c), toolID)
+	if err != nil {
+		notFound(c, "tool not found")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tool": tool})
+}
+
+type updateToolRequest struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Enabled     *bool   `json:"enabled"`
+}
+
+func (s *Server) handleUpdateTool(c *gin.Context) {
+	toolID, err := uuid.Parse(c.Param("toolID"))
+	if err != nil {
+		badRequest(c, "invalid tool id")
+		return
+	}
+	var req updateToolRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid request body")
+		return
+	}
+
+	tool, err := s.store.UpdateTool(c.Request.Context(), currentWorkspace(c), toolID, store.ToolUpdate{
+		Name:        req.Name,
+		Description: req.Description,
+		Enabled:     req.Enabled,
+	})
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(c, "tool not found")
+			return
+		}
+		serverError(c, err)
+		return
+	}
+	// Any change to a tool (name, description, enabled) affects the live MCP
+	// server, so invalidate the cached runtime.
+	s.runtime.Invalidate(currentWorkspace(c))
+	c.JSON(http.StatusOK, gin.H{"tool": tool})
+}
+
+type runToolRequest struct {
+	Arguments map[string]any `json:"arguments"`
+}
+
+// handleRunTool powers the "Run Tool" API-testing feature and the Playground:
+// it executes a single tool against the upstream API and returns the full
+// request/response trace, status, and latency.
+func (s *Server) handleRunTool(c *gin.Context) {
+	toolID, err := uuid.Parse(c.Param("toolID"))
+	if err != nil {
+		badRequest(c, "invalid tool id")
+		return
+	}
+	var req runToolRequest
+	_ = c.ShouldBindJSON(&req)
+
+	wsID := currentWorkspace(c)
+	tool, err := s.store.GetTool(c.Request.Context(), wsID, toolID)
+	if err != nil {
+		notFound(c, "tool not found")
+		return
+	}
+
+	baseURL, provider, err := s.store.ResolveExecution(c.Request.Context(), tool)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+
+	result, err := s.executor.Execute(c.Request.Context(), mcp.Invocation{
+		BaseURL: baseURL,
+		Tool:    tool,
+		Auth:    provider,
+		Args:    req.Arguments,
+	})
+
+	// Record the invocation for analytics regardless of outcome.
+	inv := toolInvocationFor(wsID, tool)
+	if err != nil {
+		inv.Success = false
+		inv.Error = err.Error()
+		s.store.RecordInvocation(c.Request.Context(), inv)
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	inv.StatusCode = result.StatusCode
+	inv.Success = result.Success()
+	inv.LatencyMS = result.LatencyMS
+	s.store.RecordInvocation(c.Request.Context(), inv)
+
+	c.JSON(http.StatusOK, gin.H{"result": result})
+}
+
+// toolInvocationFor builds an analytics record skeleton for a tool execution.
+func toolInvocationFor(workspaceID uuid.UUID, tool domain.Tool) domain.ToolInvocation {
+	return domain.ToolInvocation{
+		WorkspaceID: workspaceID,
+		ToolID:      tool.ID,
+		ToolName:    tool.Name,
+		CreatedAt:   time.Now().UTC(),
+	}
+}

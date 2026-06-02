@@ -1,0 +1,206 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/conduithq/conduit/internal/auth"
+	"github.com/conduithq/conduit/internal/domain"
+	"github.com/conduithq/conduit/internal/store"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+type createIntegrationRequest struct {
+	Name       string `json:"name"`
+	BaseURL    string `json:"base_url"`
+	SourceType string `json:"source_type"`
+}
+
+func (s *Server) handleListIntegrations(c *gin.Context) {
+	items, err := s.store.ListIntegrations(c.Request.Context(), currentWorkspace(c))
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"integrations": items})
+}
+
+func (s *Server) handleCreateIntegration(c *gin.Context) {
+	var req createIntegrationRequest
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+		badRequest(c, "integration name is required")
+		return
+	}
+	sourceType := domain.SourceType(req.SourceType)
+	if sourceType == "" {
+		sourceType = domain.SourceREST
+	}
+	if _, err := s.parsers.Get(sourceType); err != nil {
+		badRequest(c, "unsupported source_type: "+string(sourceType))
+		return
+	}
+
+	in, err := s.store.CreateIntegration(c.Request.Context(), currentWorkspace(c), strings.TrimSpace(req.Name), sourceType, strings.TrimSpace(req.BaseURL), nil)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"integration": in})
+}
+
+type importSpecRequest struct {
+	// Provide exactly one of Spec (inline JSON/YAML text) or URL.
+	Spec string `json:"spec"`
+	URL  string `json:"url"`
+}
+
+// handleImportSpec implements wizard steps 1 & 3: it ingests an OpenAPI/Swagger
+// document (inline or by URL), persists it, derives the base URL, generates
+// tools, and refreshes the live MCP server.
+func (s *Server) handleImportSpec(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	wsID := currentWorkspace(c)
+
+	integration, err := s.store.GetIntegration(c.Request.Context(), wsID, integrationID)
+	if err != nil {
+		notFound(c, "integration not found")
+		return
+	}
+
+	var req importSpecRequest
+	_ = c.ShouldBindJSON(&req)
+
+	raw, err := s.loadSpecBytes(c, req)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+
+	parser, err := s.parsers.Get(integration.SourceType)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	spec, err := parser.Parse(c.Request.Context(), raw)
+	if err != nil {
+		badRequest(c, "could not parse spec: "+err.Error())
+		return
+	}
+
+	if err := s.store.SaveSpec(c.Request.Context(), wsID, integrationID, json.RawMessage(raw), spec.BaseURL); err != nil {
+		serverError(c, err)
+		return
+	}
+	count, err := s.store.ReplaceTools(c.Request.Context(), wsID, integrationID, spec)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+
+	// The workspace's MCP server must be rebuilt to reflect the new tools.
+	s.runtime.Invalidate(wsID)
+
+	names := make([]string, 0, len(spec.Tools))
+	for _, t := range spec.Tools {
+		names = append(names, t.Name)
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"title":           spec.Title,
+		"base_url":        spec.BaseURL,
+		"tools_generated": count,
+		"tool_names":      names,
+	})
+}
+
+// loadSpecBytes returns spec bytes from an inline body, a URL, or a multipart
+// file upload (field name "file").
+func (s *Server) loadSpecBytes(c *gin.Context, req importSpecRequest) ([]byte, error) {
+	if strings.TrimSpace(req.Spec) != "" {
+		return []byte(req.Spec), nil
+	}
+	if u := strings.TrimSpace(req.URL); u != "" {
+		return s.fetchSpec(c, u)
+	}
+	if fh, err := c.FormFile("file"); err == nil {
+		f, err := fh.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		return io.ReadAll(io.LimitReader(f, 16<<20))
+	}
+	return nil, errors.New("provide a spec (inline 'spec', a 'url', or an uploaded 'file')")
+}
+
+// fetchSpec downloads a spec from a URL. NOTE: in a managed deployment this
+// should be guarded against SSRF (block private/link-local ranges); the
+// self-hosted edition trusts the operator.
+func (s *Server) fetchSpec(c *gin.Context, url string) ([]byte, error) {
+	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+		return nil, errors.New("spec url must be http(s)")
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
+	defer cancel()
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("spec url returned HTTP " + resp.Status)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+}
+
+type configureAuthRequest struct {
+	Type   domain.AuthType `json:"type"`
+	Config json.RawMessage `json:"config"`
+}
+
+// handleConfigureAuth implements wizard step 2: store the (encrypted) auth
+// profile for an integration.
+func (s *Server) handleConfigureAuth(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	var req configureAuthRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid request body")
+		return
+	}
+	if req.Type == "" {
+		req.Type = domain.AuthNone
+	}
+	// Validate the config decodes into a working provider before persisting.
+	if _, err := auth.Build(req.Type, req.Config); err != nil {
+		badRequest(c, "invalid auth config: "+err.Error())
+		return
+	}
+
+	if err := s.store.UpsertAuthProfile(c.Request.Context(), currentWorkspace(c), integrationID, req.Type, req.Config); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(c, "integration not found")
+			return
+		}
+		serverError(c, err)
+		return
+	}
+	s.runtime.Invalidate(currentWorkspace(c))
+	c.JSON(http.StatusOK, gin.H{"type": req.Type, "status": "configured"})
+}

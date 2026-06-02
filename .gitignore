@@ -1,0 +1,32 @@
+# Binaries
+/bin/
+conduit-api
+*.exe
+*.test
+*.out
+
+# Env / secrets
+.env
+.env.local
+*.local
+
+# Go
+/vendor/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.turbo/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Docker volumes (if bind-mounted locally)
+/.data/
