@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LayoutDashboard, Plug, Wrench, FlaskConical, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, Plug, Wrench, FlaskConical, Settings, LogOut, Menu } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { workspaceApi } from "@/lib/api";
 import { Button, Input, Spinner } from "@/components/ui";
@@ -22,10 +22,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { user, loading, logout } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
+
+  // Close the mobile drawer on navigation.
+  useEffect(() => setMobileOpen(false), [pathname]);
 
   if (loading || !user) {
     return <div className="grid min-h-screen place-items-center"><Spinner className="h-6 w-6" /></div>;
@@ -33,7 +37,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col border-r p-4 md:flex">
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          aria-hidden
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r bg-[var(--color-bg)] p-4 transition-transform md:static md:translate-x-0",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
         <Link href="/dashboard" className="mb-6 flex items-center gap-2 px-2 font-semibold">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)]">M</span>
           MCPLoom
@@ -73,6 +89,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <main className="flex-1 overflow-x-hidden">
+        <div className="flex items-center gap-3 border-b p-3 md:hidden">
+          <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setMobileOpen(true)}>
+            <Menu className="h-5 w-5" />
+          </Button>
+          <span className="flex items-center gap-2 font-semibold">
+            <span className="grid h-6 w-6 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)] text-xs">M</span>
+            MCPLoom
+          </span>
+        </div>
         <div className="mx-auto max-w-5xl px-6 py-8">{children}</div>
       </main>
     </div>

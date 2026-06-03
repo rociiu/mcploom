@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Trash2 } from "lucide-react";
 import { auditApi, teamApi, workspaceApi, type AuditLog, type Role } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Spinner } from "@/components/ui";
 
 export default function SettingsPage() {
@@ -18,9 +19,14 @@ export default function SettingsPage() {
     queryFn: () => workspaceApi.endpoint(ws!),
     enabled: !!ws,
   });
+  const toast = useToast();
   const toggleEndpoint = useMutation({
     mutationFn: (enabled: boolean) => workspaceApi.setEndpointEnabled(ws!, enabled),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["endpoint", ws] }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["endpoint", ws] });
+      toast.success(res.endpoint.enabled ? "Endpoint enabled" : "Endpoint disabled");
+    },
+    onError: (e) => toast.error(errMessage(e, "Could not update endpoint")),
   });
   const activity = useQuery({
     queryKey: ["audit-logs", ws],
@@ -141,6 +147,7 @@ const roleTone: Record<Role, "primary" | "success" | "neutral"> = {
 
 function Team({ wsID }: { wsID: string }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const { user } = useSession();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("member");
@@ -159,19 +166,23 @@ function Team({ wsID }: { wsID: string }) {
 
   const invite = useMutation({
     mutationFn: () => teamApi.invite(wsID, email.trim(), role),
-    onSuccess: (res) => { setInviteLink(res.accept_url); setEmail(""); invalidate(); },
+    onSuccess: (res) => { setInviteLink(res.accept_url); setEmail(""); invalidate(); toast.success("Invitation created"); },
+    onError: (e) => toast.error(errMessage(e, "Could not create invitation")),
   });
   const changeRole = useMutation({
     mutationFn: (v: { id: string; role: Role }) => teamApi.updateRole(wsID, v.id, v.role),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); toast.success("Role updated"); },
+    onError: (e) => toast.error(errMessage(e, "Could not change role")),
   });
   const removeMember = useMutation({
     mutationFn: (id: string) => teamApi.removeMember(wsID, id),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); toast.success("Member removed"); },
+    onError: (e) => toast.error(errMessage(e, "Could not remove member")),
   });
   const revokeInvite = useMutation({
     mutationFn: (id: string) => teamApi.revokeInvitation(wsID, id),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); toast.success("Invitation revoked"); },
+    onError: (e) => toast.error(errMessage(e, "Could not revoke invitation")),
   });
 
   return (
@@ -297,6 +308,7 @@ function DangerZone({ wsID }: { wsID: string }) {
 
 function EndpointKeys({ wsID }: { wsID: string }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [freshToken, setFreshToken] = useState<string | null>(null);
 
@@ -310,11 +322,17 @@ function EndpointKeys({ wsID }: { wsID: string }) {
       setFreshToken(res.token);
       setName("");
       qc.invalidateQueries({ queryKey: ["endpoint-keys", wsID] });
+      toast.success("Access key created");
     },
+    onError: (e) => toast.error(errMessage(e, "Could not create key")),
   });
   const revoke = useMutation({
     mutationFn: (id: string) => workspaceApi.revokeKey(wsID, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["endpoint-keys", wsID] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["endpoint-keys", wsID] });
+      toast.success("Key revoked");
+    },
+    onError: (e) => toast.error(errMessage(e, "Could not revoke key")),
   });
 
   const active = keys.data?.keys.filter((k) => !k.revoked_at) ?? [];

@@ -5,12 +5,14 @@ import Link from "next/link";
 import { Plug, Trash2 } from "lucide-react";
 import { integrationApi } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, Spinner } from "@/components/ui";
 
 export default function IntegrationsPage() {
   const { activeWorkspace } = useSession();
   const ws = activeWorkspace?.id;
   const qc = useQueryClient();
+  const toast = useToast();
   const { data, isLoading } = useQuery({
     queryKey: ["integrations", ws],
     queryFn: () => integrationApi.list(ws!),
@@ -23,7 +25,9 @@ export default function IntegrationsPage() {
       // Deleting an integration cascades to its tools.
       qc.invalidateQueries({ queryKey: ["integrations", ws] });
       qc.invalidateQueries({ queryKey: ["tools", ws] });
+      toast.success("Integration deleted");
     },
+    onError: (e) => toast.error(errMessage(e, "Could not delete integration")),
   });
 
   return (

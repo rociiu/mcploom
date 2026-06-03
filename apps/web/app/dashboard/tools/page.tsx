@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { toolApi, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, Input, Spinner } from "@/components/ui";
 
 const methodTone: Record<string, "success" | "primary" | "danger" | "neutral"> = {
@@ -15,6 +16,7 @@ export default function ToolsPage() {
   const { activeWorkspace } = useSession();
   const ws = activeWorkspace?.id;
   const qc = useQueryClient();
+  const toast = useToast();
 
   const { data, isLoading } = useQuery({
     queryKey: ["tools", ws],
@@ -26,11 +28,16 @@ export default function ToolsPage() {
     mutationFn: (v: { id: string; patch: Partial<Pick<Tool, "name" | "description" | "enabled">> }) =>
       toolApi.update(ws!, v.id, v.patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tools", ws] }),
+    onError: (e) => toast.error(errMessage(e, "Could not update tool")),
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => toolApi.remove(ws!, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tools", ws] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tools", ws] });
+      toast.success("Tool deleted");
+    },
+    onError: (e) => toast.error(errMessage(e, "Could not delete tool")),
   });
 
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;

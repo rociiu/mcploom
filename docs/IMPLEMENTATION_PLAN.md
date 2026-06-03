@@ -97,9 +97,10 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - **D2 · M · ✅ DONE** — Vitest + React Testing Library: tests for `lib/api.ts`
   (success / ApiError / auth header) and `SchemaForm` (typed values, required,
   empty); `npm test` wired into CI.
-- **D3 · M** — UX: schema-driven argument forms in the Playground ✅ (Form/Raw
-  JSON toggle, typed inputs from `input_schema`). Still pending: toasts for
-  mutations, optimistic tool toggle, responsive mobile sidebar.
+- **D3 · M · ✅ DONE** — Schema-driven Playground forms (Form/Raw JSON toggle),
+  a toast system wired into dashboard mutations, and a responsive mobile sidebar
+  (drawer + hamburger). (Optimistic tool toggle skipped — toasts cover the
+  feedback need.)
 
 ---
 
