@@ -20,6 +20,7 @@ import (
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/graphql"
 	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/observability"
 	"github.com/mcploom/mcploom/internal/openapi"
 	"github.com/mcploom/mcploom/internal/ratelimit"
 	"github.com/mcploom/mcploom/internal/safehttp"
@@ -57,6 +58,20 @@ func run() error {
 	cipher, err := secrets.NewCipherFromString(cfg.MasterKey)
 	if err != nil {
 		return fmt.Errorf("master key: %w", err)
+	}
+
+	// OpenTelemetry tracing (no-op unless OTEL_EXPORTER_OTLP_ENDPOINT is set).
+	shutdownTracing, err := observability.InitTracing(context.Background(), "mcploom-api", "0.1.0", cfg.Env, cfg.OTLPEndpoint)
+	if err != nil {
+		return fmt.Errorf("tracing: %w", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdownTracing(ctx)
+	}()
+	if cfg.OTLPEndpoint != "" {
+		slog.Info("opentelemetry tracing enabled", "endpoint", cfg.OTLPEndpoint)
 	}
 
 	// Bounded startup window for connecting + migrating.

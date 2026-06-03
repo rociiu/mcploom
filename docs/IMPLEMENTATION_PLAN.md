@@ -114,8 +114,10 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
   `{query, variables}` to the GraphQL endpoint. Wizard gained a source-type
   selector. Unit + e2e tested. (Storage/runtime needed only the additive
   request_template column — the seam held.)
-- **E3 · M** — Observability: OpenTelemetry tracing through the gateway +
-  Prometheus metrics (`/metrics`); structured request logging already exists.
+- **E3 · M · ✅ DONE** — `internal/observability`: Prometheus metrics at
+  `/metrics` (HTTP request count + latency by route/status, tool-invocation
+  counter) via gin middleware; optional OpenTelemetry tracing (otelgin +
+  OTLP/HTTP exporter, no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set).
 - **E4 · M (optional)** — Migrate the hand-written pgx layer to **sqlc** (the
   original stack choice). Keep the repository interface stable so the runtime and
   handlers are untouched; this is polish, not a functional gain.

@@ -56,6 +56,10 @@ type Config struct {
 	// request even for workspaces that have created no keys (managed posture).
 	// When false (default), an endpoint with no keys is open.
 	MCPRequireAuth bool
+
+	// OTLPEndpoint enables OpenTelemetry tracing (OTLP/HTTP) when set, e.g.
+	// "http://localhost:4318". Empty disables tracing.
+	OTLPEndpoint string
 }
 
 // Load reads configuration from the environment, applying defaults suitable for
@@ -83,6 +87,7 @@ func Load() (*Config, error) {
 		SSRFAllowHosts:      splitCSV(getenv("MCPLOOM_SSRF_ALLOW_HOSTS", "")),
 
 		MCPRequireAuth: getbool("MCPLOOM_MCP_REQUIRE_AUTH", false),
+		OTLPEndpoint:   getenv("OTEL_EXPORTER_OTLP_ENDPOINT", os.Getenv("MCPLOOM_OTLP_ENDPOINT")),
 	}
 
 	if c.MasterKey == "" {

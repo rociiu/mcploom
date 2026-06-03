@@ -118,6 +118,7 @@ examples/      sample specs
 - [Team management & roles](docs/team-management.md)
 - [Security model](docs/security-model.md)
 - [Authentication providers](docs/authentication-providers.md)
+- [Observability](docs/observability.md)
 - [Architecture](docs/architecture.md)
 
 ## License

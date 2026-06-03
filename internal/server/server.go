@@ -16,9 +16,11 @@ import (
 	"github.com/mcploom/mcploom/internal/config"
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/observability"
 	"github.com/mcploom/mcploom/internal/ratelimit"
 	"github.com/mcploom/mcploom/internal/safehttp"
 	"github.com/mcploom/mcploom/internal/store"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 
 // Server holds the HTTP server's dependencies.
@@ -29,6 +31,7 @@ type Server struct {
 	executor *mcp.Executor
 	parsers  *connector.Registry
 	limiter  ratelimit.Limiter
+	metrics  *observability.Metrics
 	// importClient fetches user-supplied spec URLs, SSRF-guarded when enabled.
 	importClient *http.Client
 	engine       *gin.Engine
@@ -59,6 +62,7 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 		executor:     executor,
 		parsers:      parsers,
 		limiter:      limiter,
+		metrics:      observability.NewMetrics(),
 		importClient: importClient,
 		engine:       gin.New(),
 	}
@@ -105,8 +109,13 @@ func (s *Server) routes() {
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}))
+	s.engine.Use(s.metrics.Middleware())
+	// Tracing spans per request; a no-op unless a tracer provider is configured
+	// (see observability.InitTracing + OTEL_EXPORTER_OTLP_ENDPOINT).
+	s.engine.Use(otelgin.Middleware("mcploom"))
 
 	s.engine.GET("/healthz", s.handleHealth)
+	s.engine.GET("/metrics", gin.WrapH(s.metrics.Handler()))
 
 	// Public MCP endpoint: https://host/mcp/{workspace_slug}. Rate limited per
 	// workspace slug.

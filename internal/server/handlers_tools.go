@@ -142,6 +142,7 @@ func (s *Server) handleRunTool(c *gin.Context) {
 		inv.Success = false
 		inv.Error = err.Error()
 		s.store.RecordInvocation(c.Request.Context(), inv)
+		s.metrics.RecordToolInvocation(false)
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
@@ -149,6 +150,7 @@ func (s *Server) handleRunTool(c *gin.Context) {
 	inv.Success = result.Success()
 	inv.LatencyMS = result.LatencyMS
 	s.store.RecordInvocation(c.Request.Context(), inv)
+	s.metrics.RecordToolInvocation(inv.Success)
 
 	c.JSON(http.StatusOK, gin.H{"result": result})
 }
