@@ -17,6 +17,7 @@ import (
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/ratelimit"
+	"github.com/mcploom/mcploom/internal/safehttp"
 	"github.com/mcploom/mcploom/internal/store"
 )
 
@@ -28,7 +29,9 @@ type Server struct {
 	executor *mcp.Executor
 	parsers  *connector.Registry
 	limiter  ratelimit.Limiter
-	engine   *gin.Engine
+	// importClient fetches user-supplied spec URLs, SSRF-guarded when enabled.
+	importClient *http.Client
+	engine       *gin.Engine
 }
 
 // New constructs a Server and registers all routes. A nil limiter defaults to
@@ -40,14 +43,24 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 	if limiter == nil {
 		limiter = ratelimit.NewMemory()
 	}
+
+	// Spec-URL fetches are SSRF-guarded by default; otherwise a plain client.
+	var importClient *http.Client
+	if cfg.SSRFProtectImport {
+		importClient = safehttp.NewGuard(cfg.SSRFAllowHosts).Client(20 * time.Second)
+	} else {
+		importClient = &http.Client{Timeout: 20 * time.Second}
+	}
+
 	s := &Server{
-		cfg:      cfg,
-		store:    st,
-		runtime:  runtime,
-		executor: executor,
-		parsers:  parsers,
-		limiter:  limiter,
-		engine:   gin.New(),
+		cfg:          cfg,
+		store:        st,
+		runtime:      runtime,
+		executor:     executor,
+		parsers:      parsers,
+		limiter:      limiter,
+		importClient: importClient,
+		engine:       gin.New(),
 	}
 	s.routes()
 	return s

@@ -30,6 +30,10 @@ POST .../import
 { "url": "https://api.acme.com/openapi.json" }
 ```
 
+> URL imports are SSRF-guarded by default: URLs resolving to private, loopback,
+> link-local, or cloud-metadata addresses are rejected. See
+> [security-model.md](security-model.md#outbound-requests-ssrf).
+
 ```bash
 curl -F file=@openapi.yaml \
   -H "Authorization: Bearer $TOKEN" \

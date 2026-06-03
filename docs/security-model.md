@@ -45,11 +45,21 @@
 
 ## Outbound requests (SSRF)
 
-- Spec-by-URL import and tool execution make server-side HTTP calls. In the
-  self-hosted edition the operator is trusted. For the managed edition, the
-  import fetcher and executor should be placed behind an egress allowlist that
-  blocks private/link-local/metadata ranges. This is called out in
-  `internal/server/handlers_integrations.go`.
+Spec-by-URL import and tool execution make server-side HTTP calls, so they are a
+classic SSRF vector. `internal/safehttp` mitigates this at dial time: it
+resolves the target host and refuses any connection whose IP falls in a private,
+loopback, link-local (incl. the `169.254.169.254` metadata address), CGNAT,
+unspecified, or multicast range. It dials only a vetted IP, which also closes
+the DNS-rebinding window, and rejects non-http(s) redirects.
+
+- **Spec import** (`/integrations/:id/import` by URL) is guarded by default
+  (`MCPLOOM_SSRF_PROTECT_IMPORT=true`). Self-hosters who need to import from an
+  internal URL can disable it or allowlist hosts (`MCPLOOM_SSRF_ALLOW_HOSTS`).
+- **Tool execution** is *not* guarded by default, since upstream base URLs may
+  legitimately be internal in self-hosted setups; enable with
+  `MCPLOOM_SSRF_PROTECT_UPSTREAM=true` for untrusted/managed environments.
+- The guard fails closed (the request errors) when a host resolves only to
+  blocked addresses.
 
 ## Response size limits
 

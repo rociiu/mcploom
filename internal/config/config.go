@@ -41,6 +41,16 @@ type Config struct {
 	AuthRateLimitPerMin int
 	// MCPRateLimitPerMin caps requests to a workspace's /mcp endpoint per minute.
 	MCPRateLimitPerMin int
+
+	// SSRFProtectImport guards server-side spec-by-URL fetches against SSRF
+	// (blocks private/loopback/link-local/metadata ranges). Default on.
+	SSRFProtectImport bool
+	// SSRFProtectUpstream applies the same guard to outbound tool execution.
+	// Off by default, since upstream base URLs may legitimately be internal in
+	// self-hosted deployments.
+	SSRFProtectUpstream bool
+	// SSRFAllowHosts optionally restricts guarded fetches to these hostnames.
+	SSRFAllowHosts []string
 }
 
 // Load reads configuration from the environment, applying defaults suitable for
@@ -62,6 +72,10 @@ func Load() (*Config, error) {
 		RateLimitEnabled:    getbool("MCPLOOM_RATELIMIT_ENABLED", true),
 		AuthRateLimitPerMin: getint("MCPLOOM_RATELIMIT_AUTH_PER_MIN", 20),
 		MCPRateLimitPerMin:  getint("MCPLOOM_RATELIMIT_MCP_PER_MIN", 120),
+
+		SSRFProtectImport:   getbool("MCPLOOM_SSRF_PROTECT_IMPORT", true),
+		SSRFProtectUpstream: getbool("MCPLOOM_SSRF_PROTECT_UPSTREAM", false),
+		SSRFAllowHosts:      splitCSV(getenv("MCPLOOM_SSRF_ALLOW_HOSTS", "")),
 	}
 
 	if c.MasterKey == "" {

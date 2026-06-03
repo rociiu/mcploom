@@ -58,7 +58,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - **Acceptance:** exceeding the limit returns 429; unit test with the in-memory
   backend; documented in `docs/`.
 
-### B3. SSRF guard for spec fetch · **S**
+### B3. SSRF guard for spec fetch · **S** · ✅ DONE
 - In `handlers_integrations.fetchSpec`, resolve the host and reject
   private/loopback/link-local/metadata ranges (169.254.0.0/16, 10/8, etc.).
   Add an optional allowlist for the managed edition. Apply the same policy to

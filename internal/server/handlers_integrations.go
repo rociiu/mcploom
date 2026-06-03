@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -173,9 +174,9 @@ func (s *Server) loadSpecBytes(c *gin.Context, req importSpecRequest) ([]byte, e
 	return nil, errors.New("provide a spec (inline 'spec', a 'url', or an uploaded 'file')")
 }
 
-// fetchSpec downloads a spec from a URL. NOTE: in a managed deployment this
-// should be guarded against SSRF (block private/link-local ranges); the
-// self-hosted edition trusts the operator.
+// fetchSpec downloads a spec from a user-supplied URL using the server's
+// import client, which is SSRF-guarded (blocks private/loopback/link-local/
+// metadata ranges) when MCPLOOM_SSRF_PROTECT_IMPORT is enabled (the default).
 func (s *Server) fetchSpec(c *gin.Context, url string) ([]byte, error) {
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
 		return nil, errors.New("spec url must be http(s)")
@@ -186,9 +187,9 @@ func (s *Server) fetchSpec(c *gin.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(httpReq)
+	resp, err := s.importClient.Do(httpReq)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("could not fetch spec url: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

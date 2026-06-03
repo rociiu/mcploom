@@ -67,6 +67,8 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 		// Generous limits so functional tests never trip the limiter; the
 		// limiter itself is exercised by dedicated tests.
 		RateLimitEnabled: true, AuthRateLimitPerMin: 10000, MCPRateLimitPerMin: 10000,
+		// Guard spec-by-URL imports (exercised by TestImportSpecBlocksSSRF).
+		SSRFProtectImport: true,
 	}
 	parsers := connector.NewRegistry()
 	parsers.Register(openapi.New())
@@ -273,6 +275,39 @@ func TestDeleteIntegrationCascadesAndScopes(t *testing.T) {
 
 	if got := len(owner.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)); got != 0 {
 		t.Fatalf("expected 0 tools after integration delete (cascade), got %d", got)
+	}
+}
+
+func TestImportSpecBlocksSSRF(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	c := &apiClient{t: t, base: base}
+	c.token = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "ssrf@test.io", "name": "s", "password": "supersecret",
+	})["token"].(string)
+	wsID := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "SSRF WS"})["workspace"].(map[string]any)["id"].(string)
+	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "API"})["integration"].(map[string]any)["id"].(string)
+
+	// Importing from a loopback/metadata-style URL must be refused by the
+	// SSRF guard (manual request since apiClient.do fatals on >= 400).
+	for _, badURL := range []string{"http://127.0.0.1:9/openapi.json", "http://169.254.169.254/latest/meta-data"} {
+		body, _ := json.Marshal(map[string]any{"url": badURL})
+		req, _ := http.NewRequest("POST",
+			fmt.Sprintf("%s/api/v1/workspaces/%s/integrations/%s/import", base, wsID, intID),
+			bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("%s: %v", badURL, err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("import %s: expected 400, got %d", badURL, resp.StatusCode)
+		}
+		resp.Body.Close()
 	}
 }
 

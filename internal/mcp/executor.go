@@ -35,12 +35,24 @@ type Executor struct {
 	client *http.Client
 }
 
+// ExecutorOption customizes an Executor.
+type ExecutorOption func(*Executor)
+
+// WithHTTPClient replaces the executor's HTTP client (e.g. an SSRF-guarded one).
+func WithHTTPClient(c *http.Client) ExecutorOption {
+	return func(e *Executor) { e.client = c }
+}
+
 // NewExecutor returns an Executor with a sane default timeout.
-func NewExecutor(timeout time.Duration) *Executor {
+func NewExecutor(timeout time.Duration, opts ...ExecutorOption) *Executor {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	return &Executor{client: &http.Client{Timeout: timeout}}
+	e := &Executor{client: &http.Client{Timeout: timeout}}
+	for _, opt := range opts {
+		opt(e)
+	}
+	return e
 }
 
 // Invocation is a fully-resolved request to execute one tool.

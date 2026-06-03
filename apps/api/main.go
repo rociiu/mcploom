@@ -21,6 +21,7 @@ import (
 	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/openapi"
 	"github.com/mcploom/mcploom/internal/ratelimit"
+	"github.com/mcploom/mcploom/internal/safehttp"
 	"github.com/mcploom/mcploom/internal/secrets"
 	"github.com/mcploom/mcploom/internal/server"
 	"github.com/mcploom/mcploom/internal/store"
@@ -77,7 +78,14 @@ func run() error {
 	parsers := connector.NewRegistry()
 	parsers.Register(openapi.New())
 
-	executor := mcp.NewExecutor(cfg.UpstreamTimeout)
+	// Optionally SSRF-guard outbound tool execution (off by default, since
+	// upstream base URLs can legitimately be internal in self-hosted setups).
+	var execOpts []mcp.ExecutorOption
+	if cfg.SSRFProtectUpstream {
+		execOpts = append(execOpts, mcp.WithHTTPClient(
+			safehttp.NewGuard(cfg.SSRFAllowHosts).Client(cfg.UpstreamTimeout)))
+	}
+	executor := mcp.NewExecutor(cfg.UpstreamTimeout, execOpts...)
 	runtime := mcp.NewRuntime(st, executor)
 
 	// Rate limiter: Redis-backed when reachable, in-memory otherwise.
