@@ -220,6 +220,65 @@ rounds out F4. Then the P3 roadmap features.
 
 ---
 
+## Product / feature-completeness audit (2026-06-04)
+
+Question: are the current features enough for this category of SaaS (REST/GraphQL
+→ hosted MCP gateway)?
+
+**Verdict.** What exists is a credible **OSS v1 / developer preview**: REST +
+GraphQL → MCP, multi-tenant runtime, 5 outbound auth strategies, encrypted
+secrets, RBAC/teams, rate limiting, SSRF guard, per-endpoint keys, analytics,
+audit log, metrics. That's enough to self-host and to wrap **service-to-service**
+APIs. It is **not yet enough** to be a competitive *managed* SaaS or to wrap many
+real-world user-facing APIs. Gaps, by tier:
+
+### Tier 1 — needed to work well on real APIs
+- **G1 · Delegated / per-user auth.** Only `oauth2_client_credentials` (service
+  auth) exists. Many target APIs (GitHub user data, Google, Slack) need OAuth2
+  **authorization-code** with token refresh and per-end-user identity. Without
+  it the addressable API set is limited. Also missing: AWS SigV4, mTLS, request
+  signing.
+- **G2 · Agent-grade tool curation.** A 200-operation spec becomes 200 tools,
+  which degrades agent performance and blows the context budget. Need:
+  select/deselect which operations become tools, tags / tool-sets, per-parameter
+  overrides (defaults, hide, constrain), and **response shaping** (truncate large
+  responses, JSONPath projection) to control tokens. (Rename/description editing
+  already exists.)
+- **G3 · Runtime resilience.** Executor has a timeout only — no retries/backoff
+  on idempotent calls, per-tool timeout overrides, response caching, or circuit
+  breaking. Agents amplify upstream flakiness.
+
+### Tier 2 — MCP protocol depth & client compatibility
+- **G4 · MCP-native auth (OAuth 2.1 protected-resource).** Clients increasingly
+  expect it; static endpoint keys work but aren't drop-in for all clients.
+- **G5 · Resources & prompts.** Server advertises **tools only**; MCP resources
+  (read-only data) and prompt templates aren't exposed — it's a partial MCP server.
+- **G6 · Structured tool output.** Results are returned as JSON-encoded **text**;
+  no output schema / structured content / `isError` semantics, and no
+  `tools/list` pagination for large tool sets.
+
+### Tier 3 — managed-SaaS commercialization (for the hosted edition)
+- **G7 · Billing + metering + plans + quotas** (per-workspace/per-key call caps,
+  overage). Required for a paid edition; none exists.
+- **G8 · SSO/SAML/OIDC** dashboard login, SCIM, org→multi-workspace hierarchy
+  (enterprise table stakes).
+- **G9 · Usage analytics per key/tool**, exportable, with error-spike alerting.
+
+### Tier 4 — lifecycle & ops
+- **G10 · Spec lifecycle:** versioning, diff & review before publish, scheduled
+  re-sync from a spec URL, drift detection.
+- **G11 · Compliance/ops:** automated backups, master-key rotation, data
+  export/delete (GDPR), Helm chart / k8s manifests, audit-log export & retention.
+
+**Recommended focus to reach "enough":**
+- *Credible OSS 1.0:* **G2** (tool curation) + **G3** (resilience) + **G1**
+  (authorization-code auth) + **G6** (structured output). These make it genuinely
+  good at the core job.
+- *Managed SaaS:* add **G7** (billing/quotas) + **G8** (SSO) + **G9** (per-key
+  usage) on top.
+
+---
+
 ## Open-source readiness (2026-06-04)
 
 Audited the repo as an OSS project. Community-health text files already existed
