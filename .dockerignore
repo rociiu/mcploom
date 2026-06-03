@@ -1,0 +1,16 @@
+# Keep the Docker build context small. Both images build with the repo root as
+# context, so exclude frontend deps/build output, VCS, local env, and binaries.
+.git
+.github
+**/node_modules
+apps/web/.next
+apps/web/out
+bin
+*.test
+*.out
+.env
+.env.local
+.env.*.local
+.DS_Store
+.vscode
+.idea

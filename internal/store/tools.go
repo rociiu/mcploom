@@ -146,14 +146,39 @@ func (s *Store) ResolveExecution(ctx context.Context, tool domain.Tool) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	profile, err := s.getAuthProfileDecrypted(ctx, tool.IntegrationID)
+	typ, encrypted, version, err := s.authProfileMeta(ctx, tool.IntegrationID)
 	if err != nil {
 		return "", nil, err
 	}
-	provider, err := auth.Build(profile.Type, profile.ConfigJSON)
+
+	// Reuse a previously-built provider when the auth profile is unchanged. This
+	// is what keeps OAuth2 client-credentials tokens cached across invocations
+	// (instead of re-fetching from the IdP and re-decrypting secrets every
+	// call). The updated_at version self-corrects across replicas.
+	s.providerMu.Lock()
+	if e, ok := s.providerCache[tool.IntegrationID]; ok && e.version.Equal(version) {
+		p := e.provider
+		s.providerMu.Unlock()
+		return integration.BaseURL, p, nil
+	}
+	s.providerMu.Unlock()
+
+	var config []byte
+	if encrypted != "" {
+		plain, derr := s.cipher.Decrypt(encrypted)
+		if derr != nil {
+			return "", nil, fmt.Errorf("store: decrypt auth config: %w", derr)
+		}
+		config = plain
+	}
+	provider, err := auth.Build(typ, config)
 	if err != nil {
 		return "", nil, fmt.Errorf("store: build auth provider: %w", err)
 	}
+
+	s.providerMu.Lock()
+	s.providerCache[tool.IntegrationID] = cachedProvider{version: version, provider: provider}
+	s.providerMu.Unlock()
 	return integration.BaseURL, provider, nil
 }
 

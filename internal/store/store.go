@@ -11,10 +11,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mcploom/mcploom/internal/auth"
 	"github.com/mcploom/mcploom/internal/domain"
 	"github.com/mcploom/mcploom/internal/secrets"
 )
@@ -42,10 +45,24 @@ func ClampPage(limit, offset int) (int, int) {
 	return limit, offset
 }
 
+// cachedProvider is a built auth provider plus the auth-profile version
+// (updated_at) it was built from, so it can be reused across invocations and
+// rebuilt only when the profile changes.
+type cachedProvider struct {
+	version  time.Time
+	provider auth.AuthProvider
+}
+
 // Store provides access to all persistence operations.
 type Store struct {
 	pool   *pgxpool.Pool
 	cipher *secrets.Cipher
+
+	// providerCache reuses outbound auth providers per integration so that, for
+	// example, OAuth2 client-credentials tokens are cached across tool calls
+	// instead of being re-fetched on every invocation.
+	providerMu    sync.Mutex
+	providerCache map[uuid.UUID]cachedProvider
 }
 
 // New connects to Postgres and returns a Store. The cipher is used to encrypt
@@ -59,7 +76,7 @@ func New(ctx context.Context, databaseURL string, cipher *secrets.Cipher) (*Stor
 		pool.Close()
 		return nil, fmt.Errorf("store: ping: %w", err)
 	}
-	return &Store{pool: pool, cipher: cipher}, nil
+	return &Store{pool: pool, cipher: cipher, providerCache: make(map[uuid.UUID]cachedProvider)}, nil
 }
 
 // Pool exposes the underlying pool (used by Migrate and health checks).

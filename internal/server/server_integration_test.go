@@ -590,6 +590,69 @@ func TestGraphQLIntegrationEndToEnd(t *testing.T) {
 	}
 }
 
+func TestOAuth2ProviderCachedAcrossCalls(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	var tokenHits int
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tokenHits++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"abc123","token_type":"Bearer","expires_in":3600}`))
+	}))
+	defer tokenSrv.Close()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer abc123" {
+			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer upstream.Close()
+
+	c := &apiClient{t: t, base: base}
+	c.token = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "oauth@test.io", "name": "o", "password": "supersecret",
+	})["token"].(string)
+	wsID := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "OAuth WS"})["workspace"].(map[string]any)["id"].(string)
+	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "API", "base_url": upstream.URL})["integration"].(map[string]any)["id"].(string)
+
+	spec := `{"openapi":"3.0.0","info":{"title":"X","version":"1"},"paths":{"/ping":{"get":{"responses":{"200":{"description":"ok"}}}}}}`
+	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID), map[string]any{"spec": spec})
+	c.do("PUT", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/auth", wsID, intID), map[string]any{
+		"type":   "oauth2_client_credentials",
+		"config": map[string]any{"token_url": tokenSrv.URL, "client_id": "id", "client_secret": "secret"},
+	})
+
+	toolID := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)[0].(map[string]any)["id"].(string)
+
+	for i := 0; i < 3; i++ {
+		res := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s/run", wsID, toolID), map[string]any{})["result"].(map[string]any)
+		if int(res["status_code"].(float64)) != 200 {
+			t.Fatalf("run %d status = %v", i, res["status_code"])
+		}
+	}
+
+	// The cached provider must reuse its token: the IdP is hit exactly once.
+	if tokenHits != 1 {
+		t.Fatalf("expected token endpoint hit once (provider cached), got %d", tokenHits)
+	}
+
+	// Changing the auth profile must rebuild the provider (cache version bump).
+	c.do("PUT", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/auth", wsID, intID), map[string]any{
+		"type":   "oauth2_client_credentials",
+		"config": map[string]any{"token_url": tokenSrv.URL, "client_id": "id2", "client_secret": "secret2"},
+	})
+	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s/run", wsID, toolID), map[string]any{})
+	if tokenHits != 2 {
+		t.Fatalf("expected a second token fetch after auth change, got %d", tokenHits)
+	}
+}
+
 func TestCrossTenantIsolation(t *testing.T) {
 	ts, cleanup := setupServer(t)
 	defer cleanup()

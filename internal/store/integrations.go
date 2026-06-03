@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -115,6 +116,9 @@ func (s *Store) DeleteIntegration(ctx context.Context, workspaceID, integrationI
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
+	s.providerMu.Lock()
+	delete(s.providerCache, integrationID)
+	s.providerMu.Unlock()
 	return nil
 }
 
@@ -150,33 +154,26 @@ func (s *Store) UpsertAuthProfile(ctx context.Context, workspaceID, integrationI
 	return nil
 }
 
-// getAuthProfileDecrypted returns the decrypted auth profile for an
-// integration. It is unexported because decrypted secrets must never leave the
-// server; the HTTP layer only ever reports the auth *type*, never the config.
-func (s *Store) getAuthProfileDecrypted(ctx context.Context, integrationID uuid.UUID) (domain.AuthProfile, error) {
+// authProfileMeta returns the auth type, still-encrypted config, and version
+// (updated_at) for an integration. A missing profile means unauthenticated.
+// It does not decrypt — callers decrypt only when (re)building a provider.
+func (s *Store) authProfileMeta(ctx context.Context, integrationID uuid.UUID) (domain.AuthType, string, time.Time, error) {
 	var (
-		p         domain.AuthProfile
+		typ       domain.AuthType
 		encrypted string
+		updatedAt time.Time
 	)
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, integration_id, type, config_encrypted
+		`SELECT type, config_encrypted, updated_at
 		 FROM auth_profiles WHERE integration_id = $1`, integrationID).
-		Scan(&p.ID, &p.IntegrationID, &p.Type, &encrypted)
+		Scan(&typ, &encrypted, &updatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// No profile configured -> treat as unauthenticated.
-		return domain.AuthProfile{IntegrationID: integrationID, Type: domain.AuthNone}, nil
+		return domain.AuthNone, "", time.Time{}, nil
 	}
 	if err != nil {
-		return domain.AuthProfile{}, fmt.Errorf("store: get auth profile: %w", err)
+		return "", "", time.Time{}, fmt.Errorf("store: get auth profile: %w", err)
 	}
-	if encrypted != "" {
-		plain, err := s.cipher.Decrypt(encrypted)
-		if err != nil {
-			return domain.AuthProfile{}, fmt.Errorf("store: decrypt auth config: %w", err)
-		}
-		p.ConfigJSON = plain
-	}
-	return p, nil
+	return typ, encrypted, updatedAt, nil
 }
 
 // AuthType returns the configured auth type for an integration (safe to expose;

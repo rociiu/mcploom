@@ -161,9 +161,13 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
   risk of IdP rate-limiting) and re-decrypting secrets each call. Fix: cache
   built providers keyed by integration id + auth-profile `updated_at` (add the
   column to the read), invalidated on auth change, or use a shared token cache.
+  **✅ DONE:** `store` now caches built providers per integration keyed by
+  `auth_profiles.updated_at` (self-correcting across replicas; evicted on
+  integration delete). Verified by `TestOAuth2ProviderCachedAcrossCalls`
+  (one token fetch across 3 calls; re-fetch after an auth change).
 - **F2 · No `.dockerignore`.** `Dockerfile.api` does `COPY . .`, so the Go build
-  context includes `apps/web/node_modules`, `.next`, and `.git` (hundreds of MB;
-  slow/fragile builds). Add a `.dockerignore`.
+  context includes `apps/web/node_modules`, `.next`, and `.git`.
+  **✅ DONE:** added `.dockerignore` — build context dropped from ~505 MB to ~1 MB.
 
 ### P1 — robustness & ops
 - **F3 · `internal/store` has no unit tests** (only exercised via the server
