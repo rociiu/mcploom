@@ -92,8 +92,8 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ## Milestone D — Frontend completeness & polish
 
-- **D1 · S** — Real `/pricing` and `/docs` routes (spec lists them; today they're
-  homepage anchors). `/docs` can render the Markdown in `docs/`.
+- **D1 · S · ✅ DONE** — Real `/pricing` and `/docs` routes (shared marketing
+  header/footer; `/docs` is a hub linking to the repo docs).
 - **D2 · M** — Tests: Vitest + React Testing Library for `lib/api.ts` and key
   components; a Playwright smoke test of the login→import→run flow (optional).
 - **D3 · M** — UX: toasts for mutations, consistent loading/empty/error states,

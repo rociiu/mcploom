@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Boxes, KeyRound, Plug, ShieldCheck, Activity, Zap } from "lucide-react";
 import { Button, Card, CardContent } from "@/components/ui";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SiteHeader, SiteFooter } from "@/components/marketing";
 
 const features = [
   { icon: Plug, title: "OpenAPI import", body: "OpenAPI 3.x and Swagger 2.0 via file, paste, or URL." },
@@ -15,20 +15,7 @@ const features = [
 export default function Home() {
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <Link href="/" className="flex items-center gap-2 font-semibold">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)]">M</span>
-          MCPLoom
-        </Link>
-        <nav className="flex items-center gap-1 text-sm">
-          <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="#features">Features</a>
-          <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="#pricing">Pricing</a>
-          <a className="px-3 py-2 text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]" href="https://github.com/mcploom/mcploom">GitHub</a>
-          <ThemeToggle />
-          <Link href="/login"><Button variant="ghost" size="sm">Sign in</Button></Link>
-          <Link href="/register"><Button size="sm">Get started</Button></Link>
-        </nav>
-      </header>
+      <SiteHeader homeAnchors />
 
       <section className="bg-grid">
         <div className="mx-auto max-w-3xl px-6 py-24 text-center">
@@ -70,38 +57,19 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="pricing" className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-center text-3xl font-bold tracking-tight">Simple, open pricing</h2>
-        <div className="mx-auto mt-12 grid max-w-3xl gap-5 sm:grid-cols-2">
-          <Card>
-            <CardContent className="pt-6">
-              <h3 className="font-semibold">Self-hosted</h3>
-              <p className="mt-1 text-3xl font-bold">Free</p>
-              <p className="mt-1 text-sm text-[var(--color-muted-fg)]">MIT licensed. Run it anywhere with Docker.</p>
-              <Link href="https://github.com/mcploom/mcploom" className="mt-4 block">
-                <Button variant="outline" className="w-full">Deploy yourself</Button>
-              </Link>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <h3 className="font-semibold">Managed</h3>
-              <p className="mt-1 text-3xl font-bold">Coming soon</p>
-              <p className="mt-1 text-sm text-[var(--color-muted-fg)]">Hosted, scaled, and backed up for you.</p>
-              <Link href="/register" className="mt-4 block">
-                <Button className="w-full">Join the waitlist</Button>
-              </Link>
-            </CardContent>
-          </Card>
+      <section id="pricing" className="mx-auto max-w-3xl px-6 py-20 text-center">
+        <h2 className="text-3xl font-bold tracking-tight">Open-source and free to self-host</h2>
+        <p className="mx-auto mt-4 max-w-xl text-[var(--color-muted-fg)]">
+          Run the full platform yourself under the MIT license, or join the waitlist
+          for the managed edition.
+        </p>
+        <div className="mt-8 flex items-center justify-center gap-3">
+          <Link href="/pricing"><Button size="lg">See pricing <ArrowRight className="h-4 w-4" /></Button></Link>
+          <Link href="/docs"><Button size="lg" variant="outline">Read the docs</Button></Link>
         </div>
       </section>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-8 text-sm text-[var(--color-muted-fg)]">
-          <span>© {new Date().getFullYear()} MCPLoom</span>
-          <span>MIT licensed · Built with Next.js & Go</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
