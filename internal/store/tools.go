@@ -43,10 +43,12 @@ func scanTool(row pgx.Row) (domain.Tool, error) {
 	return t, nil
 }
 
-// ListTools returns all tools in a workspace.
-func (s *Store) ListTools(ctx context.Context, workspaceID uuid.UUID) ([]domain.Tool, error) {
+// ListTools returns a page of tools in a workspace, ordered by name.
+func (s *Store) ListTools(ctx context.Context, workspaceID uuid.UUID, limit, offset int) ([]domain.Tool, error) {
+	limit, offset = ClampPage(limit, offset)
 	return s.queryTools(ctx,
-		`SELECT `+toolColumns+` FROM tools WHERE workspace_id = $1 ORDER BY name`, workspaceID)
+		`SELECT `+toolColumns+` FROM tools WHERE workspace_id = $1 ORDER BY name LIMIT $2 OFFSET $3`,
+		workspaceID, limit, offset)
 }
 
 // ListEnabledTools returns enabled tools in a workspace (used by the runtime).

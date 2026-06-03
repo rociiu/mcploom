@@ -24,7 +24,8 @@ type createIntegrationRequest struct {
 }
 
 func (s *Server) handleListIntegrations(c *gin.Context) {
-	items, err := s.store.ListIntegrations(c.Request.Context(), currentWorkspace(c))
+	limit, offset := pageParams(c)
+	items, err := s.store.ListIntegrations(c.Request.Context(), currentWorkspace(c), limit, offset)
 	if err != nil {
 		serverError(c, err)
 		return

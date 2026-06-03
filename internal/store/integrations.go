@@ -30,11 +30,13 @@ func (s *Store) CreateIntegration(ctx context.Context, workspaceID uuid.UUID, na
 	return in, nil
 }
 
-// ListIntegrations returns all integrations in a workspace.
-func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID) ([]domain.Integration, error) {
+// ListIntegrations returns a page of integrations in a workspace.
+func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID, limit, offset int) ([]domain.Integration, error) {
+	limit, offset = ClampPage(limit, offset)
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, workspace_id, name, source_type, base_url, created_at
-		 FROM integrations WHERE workspace_id = $1 ORDER BY created_at DESC`, workspaceID)
+		 FROM integrations WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+		workspaceID, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("store: list integrations: %w", err)
 	}

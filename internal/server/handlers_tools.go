@@ -13,7 +13,8 @@ import (
 )
 
 func (s *Server) handleListTools(c *gin.Context) {
-	tools, err := s.store.ListTools(c.Request.Context(), currentWorkspace(c))
+	limit, offset := pageParams(c)
+	tools, err := s.store.ListTools(c.Request.Context(), currentWorkspace(c), limit, offset)
 	if err != nil {
 		serverError(c, err)
 		return

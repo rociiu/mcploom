@@ -73,6 +73,12 @@ func (s *Server) handleListAuditLogs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"audit_logs": logs})
 }
 
+// pageParams reads ?limit and ?offset query params (0 when absent, letting the
+// store apply its defaults).
+func pageParams(c *gin.Context) (limit, offset int) {
+	return atoiDefault(c.Query("limit"), 0), atoiDefault(c.Query("offset"), 0)
+}
+
 func atoiDefault(s string, def int) int {
 	if s == "" {
 		return def

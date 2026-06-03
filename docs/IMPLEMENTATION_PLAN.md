@@ -106,8 +106,9 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ## Milestone E — Roadmap / scale
 
-- **E1 · S** — Pagination on list endpoints (`tools`, `integrations`, `audit-logs`,
-  invocations) with `limit`/`offset` or keyset.
+- **E1 · S · ✅ DONE** — `limit`/`offset` pagination on list endpoints (tools,
+  integrations; audit-logs already paginated), clamped in the store
+  (default 100, max 500).
 - **E2 · L** — **GraphQL → MCP** connector: implement `connector.Parser` for
   GraphQL SDL to prove the extension seam end-to-end (storage/runtime/dashboard
   unchanged). This is the highest-signal roadmap item.

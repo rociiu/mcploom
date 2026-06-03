@@ -22,6 +22,26 @@ import (
 // ErrNotFound is returned when a scoped lookup matches no row.
 var ErrNotFound = errors.New("store: not found")
 
+// DefaultPageLimit and MaxPageLimit bound list-endpoint page sizes.
+const (
+	DefaultPageLimit = 100
+	MaxPageLimit     = 500
+)
+
+// ClampPage normalizes limit/offset for paginated queries.
+func ClampPage(limit, offset int) (int, int) {
+	if limit <= 0 {
+		limit = DefaultPageLimit
+	}
+	if limit > MaxPageLimit {
+		limit = MaxPageLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
 // Store provides access to all persistence operations.
 type Store struct {
 	pool   *pgxpool.Pool
