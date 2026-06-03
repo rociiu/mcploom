@@ -201,6 +201,23 @@ func TestEndToEndFlow(t *testing.T) {
 	if summary["total_requests"].(float64) < 1 {
 		t.Fatalf("expected >=1 request recorded, got %v", summary["total_requests"])
 	}
+
+	// 9. Audit log should record the mutations performed above.
+	al := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/audit-logs", wsID))
+	logs, _ := al["audit_logs"].([]any)
+	if len(logs) == 0 {
+		t.Fatal("expected audit log entries, got none")
+	}
+	actions := map[string]bool{}
+	for _, raw := range logs {
+		entry := raw.(map[string]any)
+		actions[entry["action"].(string)] = true
+	}
+	for _, want := range []string{"integration.created", "integration.spec_imported", "integration.auth_configured"} {
+		if !actions[want] {
+			t.Errorf("expected audit action %q, got actions %v", want, actions)
+		}
+	}
 }
 
 func TestCrossTenantIsolation(t *testing.T) {

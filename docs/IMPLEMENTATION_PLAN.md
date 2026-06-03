@@ -13,7 +13,7 @@ Effort key: **S** ≈ <½ day, **M** ≈ 1–2 days, **L** ≈ 3–5 days.
 
 Goal: every delivered feature is complete and resources have a full lifecycle.
 
-### A1. Audit logging — completes Feature 8 · **M**
+### A1. Audit logging — completes Feature 8 · **M** · ✅ DONE
 - `store`: `InsertAuditLog(ctx, AuditLog)` and `ListAuditLogs(ctx, workspaceID, limit, offset)`.
 - Emit events from handlers (best-effort, never blocking): integration created,
   spec imported, auth configured, tool enabled/disabled/renamed, endpoint

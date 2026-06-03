@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
-import { workspaceApi } from "@/lib/api";
+import { auditApi, workspaceApi, type AuditLog } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@/components/ui";
 
@@ -13,6 +13,11 @@ export default function SettingsPage() {
   const endpoint = useQuery({
     queryKey: ["endpoint", ws],
     queryFn: () => workspaceApi.endpoint(ws!),
+    enabled: !!ws,
+  });
+  const activity = useQuery({
+    queryKey: ["audit-logs", ws],
+    queryFn: () => auditApi.list(ws!),
     enabled: !!ws,
   });
 
@@ -59,8 +64,40 @@ export default function SettingsPage() {
           <Row label="Email" value={user?.email ?? ""} />
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Activity</CardTitle></CardHeader>
+        <CardContent>
+          {activity.isLoading ? (
+            <Spinner />
+          ) : activity.data?.audit_logs.length ? (
+            <ul className="divide-y text-sm">
+              {activity.data.audit_logs.map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="flex items-center gap-2">
+                    <Badge tone="primary">{actionLabel(e.action)}</Badge>
+                    <span className="truncate text-[var(--color-muted-fg)]">{e.target}</span>
+                  </span>
+                  <time className="shrink-0 text-xs text-[var(--color-muted-fg)]">
+                    {new Date(e.created_at).toLocaleString()}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-[var(--color-muted-fg)]">No activity yet.</p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
+}
+
+// actionLabel turns "integration.spec_imported" into "Spec imported".
+function actionLabel(action: AuditLog["action"]): string {
+  const last = action.split(".").pop() ?? action;
+  const words = last.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {

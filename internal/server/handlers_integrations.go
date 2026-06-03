@@ -51,6 +51,7 @@ func (s *Server) handleCreateIntegration(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
+	s.auditCtx(c, auditIntegrationCreated, in.Name, gin.H{"integration_id": in.ID, "source_type": in.SourceType})
 	c.JSON(http.StatusCreated, gin.H{"integration": in})
 }
 
@@ -109,6 +110,7 @@ func (s *Server) handleImportSpec(c *gin.Context) {
 
 	// The workspace's MCP server must be rebuilt to reflect the new tools.
 	s.runtime.Invalidate(wsID)
+	s.auditCtx(c, auditSpecImported, integration.Name, gin.H{"tools_generated": count, "title": spec.Title})
 
 	names := make([]string, 0, len(spec.Tools))
 	for _, t := range spec.Tools {
@@ -202,5 +204,7 @@ func (s *Server) handleConfigureAuth(c *gin.Context) {
 		return
 	}
 	s.runtime.Invalidate(currentWorkspace(c))
+	// Audit the auth *type* only — never the secret config.
+	s.auditCtx(c, auditAuthConfigured, integrationID.String(), gin.H{"type": req.Type})
 	c.JSON(http.StatusOK, gin.H{"type": req.Type, "status": "configured"})
 }

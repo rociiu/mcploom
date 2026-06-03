@@ -82,6 +82,14 @@ export interface AnalyticsSummary {
   total_requests: number; success_rate: number; avg_latency_ms: number; error_count: number;
 }
 export interface ToolUsage { tool_name: string; requests: number; success_rate: number; }
+export interface AuditLog {
+  id: string;
+  action: string;
+  target: string;
+  actor_id?: string;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+}
 
 // --- Endpoints ---
 
@@ -131,4 +139,9 @@ export const analyticsApi = {
   timeseries: (ws: string) =>
     api.get<{ timeseries: { day: string; requests: number; errors: number }[] }>(
       `${w(ws)}/analytics/timeseries`),
+};
+
+export const auditApi = {
+  list: (ws: string, limit = 50) =>
+    api.get<{ audit_logs: AuditLog[] }>(`${w(ws)}/audit-logs?limit=${limit}`),
 };

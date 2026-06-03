@@ -105,6 +105,8 @@ func (s *Server) routes() {
 		ws.GET("/analytics/summary", s.handleAnalyticsSummary)
 		ws.GET("/analytics/timeseries", s.handleAnalyticsTimeseries)
 		ws.GET("/analytics/top-tools", s.handleTopTools)
+
+		ws.GET("/audit-logs", s.handleListAuditLogs)
 	}
 }
 

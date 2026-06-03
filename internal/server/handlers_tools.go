@@ -69,6 +69,7 @@ func (s *Server) handleUpdateTool(c *gin.Context) {
 	// Any change to a tool (name, description, enabled) affects the live MCP
 	// server, so invalidate the cached runtime.
 	s.runtime.Invalidate(currentWorkspace(c))
+	s.auditCtx(c, auditToolUpdated, tool.Name, gin.H{"enabled": tool.Enabled})
 	c.JSON(http.StatusOK, gin.H{"tool": tool})
 }
 

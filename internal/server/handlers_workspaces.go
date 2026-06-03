@@ -38,6 +38,9 @@ func (s *Server) handleCreateWorkspace(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
+	// Workspace creation runs outside the workspace-scoped group, so pass the
+	// freshly-created workspace id explicitly rather than via currentWorkspace.
+	s.audit(c.Request.Context(), ws.ID, currentUser(c), auditWorkspaceCreated, ws.Name, nil)
 	c.JSON(http.StatusCreated, gin.H{"workspace": ws})
 }
 
