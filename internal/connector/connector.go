@@ -28,6 +28,9 @@ type ToolBlueprint struct {
 	InputSchema    json.RawMessage                 `json:"input_schema"`
 	OutputSchema   json.RawMessage                 `json:"output_schema,omitempty"`
 	ParamLocations map[string]domain.ParamLocation `json:"param_locations"`
+	// RequestTemplate carries source-specific request-building instructions
+	// (empty for REST; GraphQL stores its operation document here).
+	RequestTemplate json.RawMessage `json:"request_template,omitempty"`
 }
 
 // Spec is the result of parsing a source description.

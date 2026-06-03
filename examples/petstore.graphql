@@ -1,0 +1,22 @@
+# A minimal GraphQL SDL you can paste into the integration wizard (source type:
+# GraphQL). Point the integration's base URL at the GraphQL endpoint.
+type Query {
+  pet(id: ID!): Pet
+  petsByStatus(status: Status): [Pet!]!
+}
+
+type Mutation {
+  addPet(name: String!, status: Status): Pet
+}
+
+type Pet {
+  id: ID!
+  name: String!
+  status: Status
+}
+
+enum Status {
+  available
+  pending
+  sold
+}

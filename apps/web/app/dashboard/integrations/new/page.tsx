@@ -32,7 +32,9 @@ export default function NewIntegrationWizard() {
 
   const [name, setName] = useState("");
   const [baseURL, setBaseURL] = useState("");
+  const [sourceType, setSourceType] = useState<"rest" | "graphql">("rest");
   const [integration, setIntegration] = useState<Integration | null>(null);
+  const isGraphQL = sourceType === "graphql";
 
   const [specMode, setSpecMode] = useState<"paste" | "url">("paste");
   const [spec, setSpec] = useState("");
@@ -47,7 +49,7 @@ export default function NewIntegrationWizard() {
   async function createIntegration() {
     setBusy(true); setError(null);
     try {
-      const { integration } = await integrationApi.create(ws!, { name, base_url: baseURL });
+      const { integration } = await integrationApi.create(ws!, { name, base_url: baseURL, source_type: sourceType });
       setIntegration(integration);
       setStep(1);
     } catch (e) { setError(msg(e)); } finally { setBusy(false); }
@@ -109,8 +111,25 @@ export default function NewIntegrationWizard() {
               <Input placeholder="Acme API" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Base URL (optional — inferred from spec if omitted)</Label>
-              <Input placeholder="https://api.acme.com" value={baseURL} onChange={(e) => setBaseURL(e.target.value)} />
+              <Label>Source type</Label>
+              <select
+                className="h-10 w-full rounded-[var(--radius)] border bg-transparent px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                value={sourceType}
+                onChange={(e) => setSourceType(e.target.value as "rest" | "graphql")}
+              >
+                <option value="rest">REST (OpenAPI / Swagger)</option>
+                <option value="graphql">GraphQL (SDL)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>
+                Base URL{isGraphQL ? " (the GraphQL endpoint)" : " (optional — inferred from spec if omitted)"}
+              </Label>
+              <Input
+                placeholder={isGraphQL ? "https://api.acme.com/graphql" : "https://api.acme.com"}
+                value={baseURL}
+                onChange={(e) => setBaseURL(e.target.value)}
+              />
             </div>
             <Button onClick={createIntegration} disabled={busy || !name.trim()}>
               {busy ? <Spinner /> : "Continue"}
@@ -120,7 +139,7 @@ export default function NewIntegrationWizard() {
       )}
 
       {step === 1 && (
-        <Card><CardHeader><CardTitle>Import OpenAPI / Swagger</CardTitle></CardHeader>
+        <Card><CardHeader><CardTitle>{isGraphQL ? "Import GraphQL schema (SDL)" : "Import OpenAPI / Swagger"}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="flex gap-2">
               <Button size="sm" variant={specMode === "paste" ? "primary" : "outline"} onClick={() => setSpecMode("paste")}>Paste</Button>
@@ -129,12 +148,12 @@ export default function NewIntegrationWizard() {
             {specMode === "paste" ? (
               <textarea
                 className="h-64 w-full rounded-[var(--radius)] border bg-transparent p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                placeholder="Paste your OpenAPI 3.x or Swagger 2.0 document (JSON or YAML)…"
+                placeholder={isGraphQL ? "Paste your GraphQL SDL (type Query { … })…" : "Paste your OpenAPI 3.x or Swagger 2.0 document (JSON or YAML)…"}
                 value={spec}
                 onChange={(e) => setSpec(e.target.value)}
               />
             ) : (
-              <Input placeholder="https://api.acme.com/openapi.json" value={specURL} onChange={(e) => setSpecURL(e.target.value)} />
+              <Input placeholder={isGraphQL ? "https://api.acme.com/schema.graphql" : "https://api.acme.com/openapi.json"} value={specURL} onChange={(e) => setSpecURL(e.target.value)} />
             )}
             <Button onClick={importSpec} disabled={busy || (specMode === "paste" ? !spec.trim() : !specURL.trim())}>
               {busy ? <Spinner /> : "Parse & generate tools"}

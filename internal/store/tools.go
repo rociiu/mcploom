@@ -13,7 +13,7 @@ import (
 )
 
 const toolColumns = `id, workspace_id, integration_id, name, description, enabled,
-	method, path_template, input_schema, output_schema, param_locations, created_at, updated_at`
+	method, path_template, input_schema, output_schema, param_locations, request_template, created_at, updated_at`
 
 // scanTool reads a single tool from a row-like scanner.
 func scanTool(row pgx.Row) (domain.Tool, error) {
@@ -22,10 +22,11 @@ func scanTool(row pgx.Row) (domain.Tool, error) {
 		input     []byte
 		output    []byte
 		locations []byte
+		reqTmpl   []byte
 	)
 	err := row.Scan(
 		&t.ID, &t.WorkspaceID, &t.IntegrationID, &t.Name, &t.Description, &t.Enabled,
-		&t.Method, &t.PathTemplate, &input, &output, &locations, &t.CreatedAt, &t.UpdatedAt,
+		&t.Method, &t.PathTemplate, &input, &output, &locations, &reqTmpl, &t.CreatedAt, &t.UpdatedAt,
 	)
 	if err != nil {
 		return domain.Tool{}, err
@@ -33,6 +34,9 @@ func scanTool(row pgx.Row) (domain.Tool, error) {
 	t.InputSchema = json.RawMessage(input)
 	if len(output) > 0 {
 		t.OutputSchema = json.RawMessage(output)
+	}
+	if len(reqTmpl) > 0 {
+		t.RequestTemplate = json.RawMessage(reqTmpl)
 	}
 	if len(locations) > 0 {
 		_ = json.Unmarshal(locations, &t.ParamLocations)

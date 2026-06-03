@@ -227,10 +227,10 @@ func (s *Store) ReplaceTools(ctx context.Context, workspaceID, integrationID uui
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO tools
-			   (workspace_id, integration_id, name, description, enabled, method, path_template, input_schema, output_schema, param_locations)
-			 VALUES ($1, $2, $3, $4, TRUE, $5, $6, $7, $8, $9)`,
+			   (workspace_id, integration_id, name, description, enabled, method, path_template, input_schema, output_schema, param_locations, request_template)
+			 VALUES ($1, $2, $3, $4, TRUE, $5, $6, $7, $8, $9, $10)`,
 			workspaceID, integrationID, t.Name, t.Description, string(t.Method), t.PathTemplate,
-			string(input), nullJSON(t.OutputSchema), string(locations),
+			string(input), nullJSON(t.OutputSchema), string(locations), nullJSON(t.RequestTemplate),
 		); err != nil {
 			return 0, fmt.Errorf("store: insert tool %q: %w", t.Name, err)
 		}

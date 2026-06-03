@@ -109,9 +109,11 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - **E1 · S · ✅ DONE** — `limit`/`offset` pagination on list endpoints (tools,
   integrations; audit-logs already paginated), clamped in the store
   (default 100, max 500).
-- **E2 · L** — **GraphQL → MCP** connector: implement `connector.Parser` for
-  GraphQL SDL to prove the extension seam end-to-end (storage/runtime/dashboard
-  unchanged). This is the highest-signal roadmap item.
+- **E2 · L · ✅ DONE** — **GraphQL → MCP** connector: `internal/graphql` parses
+  SDL into tools; a generic `request_template` on tools lets the executor POST
+  `{query, variables}` to the GraphQL endpoint. Wizard gained a source-type
+  selector. Unit + e2e tested. (Storage/runtime needed only the additive
+  request_template column — the seam held.)
 - **E3 · M** — Observability: OpenTelemetry tracing through the gateway +
   Prometheus metrics (`/metrics`); structured request logging already exists.
 - **E4 · M (optional)** — Migrate the hand-written pgx layer to **sqlc** (the

@@ -16,6 +16,15 @@ POST /api/v1/workspaces/{workspaceID}/integrations
 `base_url` is optional — if your spec declares a server URL, MCPLoom uses it.
 `source_type` defaults to `rest`.
 
+### GraphQL integrations
+
+Set `source_type: "graphql"` and point `base_url` at the GraphQL endpoint. In
+step 2, provide a GraphQL **SDL** schema instead of OpenAPI. Each `Query`/
+`Mutation` field becomes a tool (`query_<field>` / `mutation_<field>`); arguments
+become tool inputs and are sent as GraphQL variables. Conduit generates the
+operation document (with a bounded default selection set) and the runtime POSTs
+`{query, variables}` to your endpoint. See `examples/petstore.graphql`.
+
 ## Step 2 — Import the spec (and generate tools)
 
 Provide the spec inline, by URL, or as a file upload.

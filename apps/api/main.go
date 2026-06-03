@@ -18,6 +18,7 @@ import (
 
 	"github.com/mcploom/mcploom/internal/config"
 	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/graphql"
 	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/openapi"
 	"github.com/mcploom/mcploom/internal/ratelimit"
@@ -77,6 +78,7 @@ func run() error {
 	// is a matter of registering another connector.Parser here.
 	parsers := connector.NewRegistry()
 	parsers.Register(openapi.New())
+	parsers.Register(graphql.New())
 
 	// Optionally SSRF-guard outbound tool execution (off by default, since
 	// upstream base URLs can legitimately be internal in self-hosted setups).

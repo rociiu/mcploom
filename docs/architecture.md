@@ -32,6 +32,7 @@ MCPLoom is a single Go process that exposes two HTTP surfaces:
 | `domain` | Entities (User, Workspace, Integration, Tool, …) | — |
 | `connector` | `Parser` interface + `ToolBlueprint`/`Spec` + registry | `domain` |
 | `openapi` | OpenAPI/Swagger parser + tool generation | `connector`, `domain` |
+| `graphql` | GraphQL SDL parser → tools (proves the connector seam) | `connector`, `domain` |
 | `auth` | Outbound auth strategy providers | `domain` |
 | `secrets` | AES-256-GCM encrypt/decrypt | stdlib |
 | `mcp` | Executor (tool→HTTP) + multi-tenant runtime | `auth`, `domain`, mcp-go |

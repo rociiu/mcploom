@@ -33,8 +33,9 @@ interface — every source type translates its native description into the same
 
 ## Later
 
-- [ ] **GraphQL → MCP** — implement `connector.Parser` for GraphQL SDL;
-      operations become tools, variables become arguments.
+- [x] **GraphQL → MCP** — `connector.Parser` for GraphQL SDL; Query/Mutation
+      fields become tools, arguments become variables, executed as {query,
+      variables} POSTs. (Proves the connector seam: no runtime/storage changes.)
 - [ ] **gRPC → MCP** — parse `.proto`/reflection; RPCs become tools.
 - [ ] **SOAP → MCP** — parse WSDL; operations become tools.
 - [ ] **Database → MCP** — curated SQL queries / views exposed as read tools.

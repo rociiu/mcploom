@@ -171,8 +171,12 @@ type Tool struct {
 	// ParamLocations maps each input property name to where it belongs in the
 	// outbound HTTP request (path, query, header, or body).
 	ParamLocations map[string]ParamLocation `json:"param_locations"`
-	CreatedAt      time.Time                `json:"created_at"`
-	UpdatedAt      time.Time                `json:"updated_at"`
+	// RequestTemplate carries source-specific request-building instructions.
+	// Empty for REST (the executor uses method/path/param_locations); for
+	// GraphQL it holds {"kind":"graphql","document":"..."}.
+	RequestTemplate json.RawMessage `json:"request_template,omitempty"`
+	CreatedAt       time.Time       `json:"created_at"`
+	UpdatedAt       time.Time       `json:"updated_at"`
 }
 
 // ParamLocation describes where a tool argument is placed in the HTTP request.

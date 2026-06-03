@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mcploom/mcploom/internal/config"
 	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/mcploom/mcploom/internal/graphql"
 	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/openapi"
 	"github.com/mcploom/mcploom/internal/secrets"
@@ -73,6 +75,7 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 	}
 	parsers := connector.NewRegistry()
 	parsers.Register(openapi.New())
+	parsers.Register(graphql.New())
 	exec := mcp.NewExecutor(cfg.UpstreamTimeout)
 	rt := mcp.NewRuntime(st, exec)
 
@@ -513,6 +516,78 @@ func rawStatus(t *testing.T, base, method, path, token string, body any) int {
 	}
 	defer resp.Body.Close()
 	return resp.StatusCode
+}
+
+func TestGraphQLIntegrationEndToEnd(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	// Fake GraphQL endpoint: verifies it receives {query, variables} and echoes.
+	var gotQuery string
+	var gotVars map[string]any
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Query     string         `json:"query"`
+			Variables map[string]any `json:"variables"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		gotQuery, gotVars = req.Query, req.Variables
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"user":{"id":"1","name":"Ada"}}}`))
+	}))
+	defer upstream.Close()
+
+	c := &apiClient{t: t, base: base}
+	c.token = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "gql@test.io", "name": "g", "password": "supersecret",
+	})["token"].(string)
+	wsID := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "GQL WS"})["workspace"].(map[string]any)["id"].(string)
+
+	// GraphQL integration: base_url is the GraphQL endpoint.
+	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "GQL API", "source_type": "graphql", "base_url": upstream.URL})["integration"].(map[string]any)["id"].(string)
+
+	sdl := `type Query { user(id: ID!): User } type User { id: ID! name: String! }`
+	imp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
+		map[string]any{"spec": sdl})
+	if imp["tools_generated"].(float64) < 1 {
+		t.Fatalf("expected >=1 tool, got %v", imp["tools_generated"])
+	}
+
+	// Find query_user and run it.
+	tools := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)
+	var toolID string
+	for _, raw := range tools {
+		tool := raw.(map[string]any)
+		if tool["name"] == "query_user" {
+			toolID = tool["id"].(string)
+		}
+	}
+	if toolID == "" {
+		t.Fatal("query_user tool not generated")
+	}
+
+	run := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s/run", wsID, toolID),
+		map[string]any{"arguments": map[string]any{"id": "1"}})
+	result := run["result"].(map[string]any)
+	if int(result["status_code"].(float64)) != 200 {
+		t.Fatalf("graphql run status = %v", result["status_code"])
+	}
+
+	// The executor must have POSTed a GraphQL query with id as a variable.
+	if !strings.Contains(gotQuery, "user(id: $id)") {
+		t.Fatalf("upstream query = %q", gotQuery)
+	}
+	if gotVars["id"] != "1" {
+		t.Fatalf("upstream variables = %v", gotVars)
+	}
+	body := result["body"].(map[string]any)
+	data := body["data"].(map[string]any)
+	user := data["user"].(map[string]any)
+	if user["name"] != "Ada" {
+		t.Fatalf("graphql response body = %v", body)
+	}
 }
 
 func TestCrossTenantIsolation(t *testing.T) {

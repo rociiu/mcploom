@@ -95,9 +95,26 @@ func (e *Executor) Execute(ctx context.Context, inv Invocation) (*Result, error)
 		method = http.MethodGet
 	}
 
-	endpoint, body, headerArgs, err := e.buildURLAndBody(inv)
-	if err != nil {
-		return nil, err
+	var (
+		endpoint   string
+		body       []byte
+		headerArgs map[string]string
+		err        error
+	)
+	if doc, ok := graphqlDocument(inv.Tool.RequestTemplate); ok {
+		// GraphQL: POST {query, variables} to the endpoint (the integration's
+		// base URL is the full GraphQL endpoint). Arguments become variables.
+		method = http.MethodPost
+		endpoint = strings.TrimRight(inv.BaseURL, "/")
+		body, err = json.Marshal(map[string]any{"query": doc, "variables": orEmptyObject(inv.Args)})
+		if err != nil {
+			return nil, fmt.Errorf("mcp: marshal graphql body: %w", err)
+		}
+	} else {
+		endpoint, body, headerArgs, err = e.buildURLAndBody(inv)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	var bodyReader io.Reader
@@ -209,6 +226,33 @@ func (e *Executor) buildURLAndBody(inv Invocation) (endpoint string, body []byte
 		}
 	}
 	return u, body, headerArgs, nil
+}
+
+// graphqlDocument extracts the GraphQL operation document from a tool's request
+// template, reporting false for REST tools (empty/!graphql template).
+func graphqlDocument(tmpl json.RawMessage) (string, bool) {
+	if len(tmpl) == 0 {
+		return "", false
+	}
+	var t struct {
+		Kind     string `json:"kind"`
+		Document string `json:"document"`
+	}
+	if err := json.Unmarshal(tmpl, &t); err != nil {
+		return "", false
+	}
+	if t.Kind == "graphql" && t.Document != "" {
+		return t.Document, true
+	}
+	return "", false
+}
+
+// orEmptyObject ensures GraphQL "variables" is an object, never null.
+func orEmptyObject(args map[string]any) map[string]any {
+	if args == nil {
+		return map[string]any{}
+	}
+	return args
 }
 
 func toString(v any) string {

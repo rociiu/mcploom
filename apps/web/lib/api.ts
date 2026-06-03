@@ -174,7 +174,7 @@ const w = (ws: string) => `/api/v1/workspaces/${ws}`;
 
 export const integrationApi = {
   list: (ws: string) => api.get<{ integrations: Integration[] }>(`${w(ws)}/integrations`),
-  create: (ws: string, b: { name: string; base_url?: string }) =>
+  create: (ws: string, b: { name: string; base_url?: string; source_type?: string }) =>
     api.post<{ integration: Integration }>(`${w(ws)}/integrations`, b),
   import: (ws: string, id: string, b: { spec?: string; url?: string }) =>
     api.post<{ title: string; base_url: string; tools_generated: number; tool_names: string[] }>(
