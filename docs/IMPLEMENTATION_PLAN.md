@@ -1,9 +1,18 @@
 # Implementation Plan
 
-Status as of the initial commit. The original 10-feature spec is ~95% complete
-(Features 1–7, 9, 10 done and tested; Feature 8 partial — `ToolInvocation`
-analytics work, `AuditLog` does not). This plan sequences the work to close the
-remaining spec gaps, harden for production, and then advance the roadmap.
+**Current status:** the original 10-feature spec is complete, and Milestones A–E
+have all shipped — audit logging, resource lifecycle, MCP endpoint enable/disable,
+graceful shutdown, CI, rate limiting, SSRF guard, per-endpoint MCP auth, RBAC/
+teams, marketing pages, frontend tests, schema-driven Playground + toasts +
+mobile nav, pagination, the GraphQL→MCP connector, Prometheus metrics + optional
+OTel tracing, and an sqlc adoption scaffold.
+
+A post-launch audit (below) tracked twelve follow-ups (F1–F12); **F1–F6, F11,
+F12 are done**. Remaining open items: **F7–F10** (ops/polish) and Go-only CI lint
+(web ESLint deferred). See "Post-audit backlog".
+
+The whole suite is green: `gofmt`, `go vet`, `staticcheck`, the full Go unit +
+integration suite, and the frontend (typecheck + Vitest + build).
 
 Effort key: **S** ≈ <½ day, **M** ≈ 1–2 days, **L** ≈ 3–5 days.
 
@@ -127,17 +136,16 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ---
 
-## Recommended next sprint
+## Shipped milestones
 
-**A1 + A2 + A3 + B1 + B4 — ✅ SHIPPED (`0.1.1`).** Finished the original spec
-(audit logging, lifecycle, publish control), made shutdown safe, and added CI.
-
-**`0.2.0` security release — ✅ SHIPPED:** B2 (rate limiting), B3 (SSRF guard),
-and C1 (per-endpoint MCP authentication) are all done.
-
-**Next up:** Milestone D (frontend polish: `/pricing` & `/docs` routes, frontend
-tests, schema-driven Playground forms), or E2 (GraphQL→MCP connector —
-highest-signal roadmap item), or E1 (pagination on list endpoints).
+- **`0.1.1`** — A1+A2+A3+B1+B4: original spec finished (audit, lifecycle, publish
+  control), graceful shutdown, CI.
+- **`0.2.0`** (security) — B2 rate limiting, B3 SSRF guard, C1 per-endpoint MCP auth.
+- **Milestone C2/D/E** — RBAC/teams, frontend polish, pagination, GraphQL connector,
+  observability, sqlc scaffold.
+- **Audit follow-ups** — F1 (auth provider caching), F2 (.dockerignore), F3 (unit
+  tests), F4 (Go staticcheck in CI), F5 (frontend 401 handling), F6 (compose env),
+  F11 (SECURITY/CHANGELOG), F12 (README fix).
 
 ## Testing expectations for each item
 - Backend logic → table-driven unit tests; anything touching HTTP/store/runtime →
@@ -205,5 +213,7 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
   MCP; gRPC/SOAP connectors; master-key rotation tooling; managed-edition
   billing/SSO.
 
-**Suggested next sprint:** F1 + F2 (correctness/build), then F4 + F5 + F6
-(CI lint, 401 handling, compose env), then F11 + F12 (quick polish).
+**Remaining (suggested order):** F7 (`/livez` liveness probe) and F9 (count agent
+MCP calls in the tool metric) are small ops wins; F8 (render the analytics
+timeseries chart) and F10 (list pagination UI) are frontend polish; web ESLint
+rounds out F4. Then the P3 roadmap features.

@@ -23,6 +23,10 @@
 - Decryption happens **only** server-side inside `store.ResolveExecution`.
   The HTTP API exposes the auth *type* but never the config. The frontend never
   receives secrets.
+- For performance the decrypted config lives inside an in-memory, server-side
+  auth-provider cache (e.g. a held OAuth2 token), rebuilt when the auth profile
+  changes and evicted when the integration is deleted. It never leaves the
+  process or reaches the database/clients in plaintext.
 - Request traces shown in the dashboard **redact** `Authorization`, `Cookie`,
   and `Proxy-Authorization` headers.
 
@@ -97,5 +101,5 @@ the DNS-rebinding window, and rejects non-http(s) redirects.
 
 ## Reporting vulnerabilities
 
-Email `security@mcploom.dev` with details. Please do not open public issues for
-security reports.
+See [`SECURITY.md`](../SECURITY.md). Email `security@mcploom.dev` with details;
+please do not open public issues for security reports.

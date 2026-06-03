@@ -33,13 +33,16 @@ make web                # Next.js dev server on :3000
 ## Testing
 
 ```bash
-make test               # unit tests (no database required)
+make test               # Go unit tests (no database required)
 make test-integration   # full HTTP/MCP flow against Postgres
-make vet
+make vet                # go vet
+go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...   # static analysis (CI enforces this)
+cd apps/web && npm test && npm run typecheck             # frontend
 ```
 
 Integration tests are skipped unless `MCPLOOM_TEST_DATABASE_URL` is set. They
-drop and recreate the schema, so point them at a throwaway database.
+drop and recreate the schema, so point them at a throwaway database. CI runs all
+of the above (gofmt, vet, staticcheck, Go tests, and the web typecheck/test/build).
 
 ## Coding guidelines
 

@@ -31,6 +31,16 @@ Compose reads `.env`. The important knobs:
   render the MCP endpoint URL shown to users (e.g. `https://mcploom.example.com`).
 - `NEXT_PUBLIC_API_URL` — the URL the browser uses to reach the API.
 
+The `api` service also forwards (with safe defaults) the rate-limit
+(`MCPLOOM_RATELIMIT_*`), SSRF (`MCPLOOM_SSRF_*`), MCP-auth
+(`MCPLOOM_MCP_REQUIRE_AUTH`), and tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`)
+settings — set them in `.env` to override. See [`.env.example`](../.env.example)
+for the full list, [security-model.md](security-model.md) for what they do, and
+[observability.md](observability.md) for metrics/tracing.
+
+> The Docker build context is trimmed by `.dockerignore` (no `node_modules`,
+> `.next`, or `.git`), so image builds stay fast.
+
 ## Production notes
 
 - Put a TLS-terminating reverse proxy (Caddy, nginx, Traefik) in front of both

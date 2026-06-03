@@ -56,8 +56,9 @@ docker compose up --build              # frontend, api, postgres, redis
 Before considering work complete:
 1. `gofmt -w .` (the linter reformats `var` blocks, struct tags, maps — match it).
 2. `make vet` clean.
-3. `make test` green; if you touched HTTP/store/runtime, also run the integration tests.
-4. If you touched the frontend: `npm run build` green (it typechecks too).
+3. `go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...` clean (CI enforces it).
+4. `make test` green; if you touched HTTP/store/runtime, also run the integration tests.
+5. If you touched the frontend: `npm test` and `npm run build` green (build typechecks too).
 
 ## Repository layout
 

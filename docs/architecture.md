@@ -63,6 +63,11 @@ interface (see [ROADMAP.md](../ROADMAP.md)).
 OAuth2 client-credentials fetches and caches tokens; static strategies just set
 headers/query. The executor is agnostic to which one it holds.
 
+Built providers are cached per integration in `store` (keyed by the auth
+profile's `updated_at`), so a provider — and its token cache — is reused across
+invocations and rebuilt only when the auth config changes. Without this, OAuth2
+would re-fetch a token from the IdP on every tool call.
+
 ### Tenancy as an invariant
 Every store method that touches workspace-owned data takes a `workspaceID` and
 filters on it. The dashboard API enforces membership in `requireWorkspace`
