@@ -45,6 +45,10 @@ migrate-up: ## Apply migrations with the golang-migrate CLI
 migrate-down: ## Roll back the last migration
 	@migrate -path migrations -database "$(DB_URL)" down 1
 
+.PHONY: sqlc
+sqlc: ## Generate type-safe db code from SQL (requires the sqlc binary)
+	@sqlc generate
+
 .PHONY: up
 up: ## Start the full stack with docker-compose
 	@docker compose up --build

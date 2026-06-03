@@ -12,6 +12,8 @@ mcploom-api
 
 # Go
 /vendor/
+# sqlc-generated code (not yet adopted; generate locally with `make sqlc`)
+/internal/store/db/
 
 # Node / Next.js
 node_modules/

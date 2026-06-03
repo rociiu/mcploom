@@ -118,9 +118,12 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
   `/metrics` (HTTP request count + latency by route/status, tool-invocation
   counter) via gin middleware; optional OpenTelemetry tracing (otelgin +
   OTLP/HTTP exporter, no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set).
-- **E4 · M (optional)** — Migrate the hand-written pgx layer to **sqlc** (the
-  original stack choice). Keep the repository interface stable so the runtime and
-  handlers are untouched; this is polish, not a functional gain.
+- **E4 · M (optional) · ✅ SCAFFOLDED** — sqlc adoption scaffold (`sqlc.yaml`,
+  `internal/store/queries/*.sql`, `make sqlc`, `docs/sqlc.md`). Schema is read
+  from the up-migrations so it never drifts. The hand-written pgx store remains
+  the source of truth; a full migration has no functional gain and is deferred
+  (and the `sqlc` binary isn't available in this environment). The scaffold
+  makes the documented stack choice a low-risk, incremental option.
 
 ---
 

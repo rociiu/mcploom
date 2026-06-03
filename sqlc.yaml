@@ -1,0 +1,26 @@
+# sqlc configuration. The hand-written pgx store in internal/store is the
+# source of truth today; this scaffolds the documented path to migrate queries
+# to type-safe generated code incrementally (see docs/sqlc.md). Run `make sqlc`
+# (requires the sqlc binary) to generate internal/store/db.
+#
+# Schema is taken from the golang-migrate *up* files in order (sqlc applies the
+# ALTERs), so it never drifts from the real schema. Append new up-migrations
+# here as they are added.
+version: "2"
+sql:
+  - engine: postgresql
+    queries: internal/store/queries
+    schema:
+      - migrations/000001_init.up.sql
+      - migrations/000002_mcp_endpoint_keys.up.sql
+      - migrations/000003_workspace_invitations.up.sql
+      - migrations/000004_tool_request_template.up.sql
+      - migrations/000005_integration_spec_text.up.sql
+    gen:
+      go:
+        package: db
+        out: internal/store/db
+        sql_package: pgx/v5
+        emit_json_tags: true
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
