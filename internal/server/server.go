@@ -16,6 +16,7 @@ import (
 	"github.com/mcploom/mcploom/internal/config"
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/ratelimit"
 	"github.com/mcploom/mcploom/internal/store"
 )
 
@@ -26,13 +27,18 @@ type Server struct {
 	runtime  *mcp.Runtime
 	executor *mcp.Executor
 	parsers  *connector.Registry
+	limiter  ratelimit.Limiter
 	engine   *gin.Engine
 }
 
-// New constructs a Server and registers all routes.
-func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mcp.Executor, parsers *connector.Registry) *Server {
+// New constructs a Server and registers all routes. A nil limiter defaults to
+// an in-memory limiter.
+func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mcp.Executor, parsers *connector.Registry, limiter ratelimit.Limiter) *Server {
 	if cfg.IsProduction() {
 		gin.SetMode(gin.ReleaseMode)
+	}
+	if limiter == nil {
+		limiter = ratelimit.NewMemory()
 	}
 	s := &Server{
 		cfg:      cfg,
@@ -40,6 +46,7 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 		runtime:  runtime,
 		executor: executor,
 		parsers:  parsers,
+		limiter:  limiter,
 		engine:   gin.New(),
 	}
 	s.routes()
@@ -88,13 +95,22 @@ func (s *Server) routes() {
 
 	s.engine.GET("/healthz", s.handleHealth)
 
-	// Public MCP endpoint: https://host/mcp/{workspace_slug}
-	s.engine.Any("/mcp/:slug", s.handleMCP)
+	// Public MCP endpoint: https://host/mcp/{workspace_slug}. Rate limited per
+	// workspace slug.
+	mcpRule := ratelimit.Rule{Limit: s.cfg.MCPRateLimitPerMin, Window: time.Minute}
+	s.engine.Any("/mcp/:slug",
+		s.rateLimit(mcpRule, func(c *gin.Context) string { return "mcp:" + c.Param("slug") }),
+		s.handleMCP)
 
 	api := s.engine.Group("/api/v1")
 	{
-		api.POST("/auth/register", s.handleRegister)
-		api.POST("/auth/login", s.handleLogin)
+		// Auth endpoints are rate limited per client IP to blunt credential
+		// stuffing / brute force.
+		authRule := ratelimit.Rule{Limit: s.cfg.AuthRateLimitPerMin, Window: time.Minute}
+		auth := api.Group("/auth")
+		auth.Use(s.rateLimit(authRule, func(c *gin.Context) string { return "auth:" + c.ClientIP() }))
+		auth.POST("/register", s.handleRegister)
+		auth.POST("/login", s.handleLogin)
 	}
 
 	authed := api.Group("")
@@ -130,6 +146,24 @@ func (s *Server) routes() {
 		ws.GET("/analytics/top-tools", s.handleTopTools)
 
 		ws.GET("/audit-logs", s.handleListAuditLogs)
+	}
+}
+
+// rateLimit returns middleware that enforces rule against the key produced by
+// keyFn. It is a no-op when rate limiting is disabled or the rule is unlimited,
+// and fails open if the limiter backend errors.
+func (s *Server) rateLimit(rule ratelimit.Rule, keyFn func(*gin.Context) string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !s.cfg.RateLimitEnabled || rule.Limit <= 0 {
+			c.Next()
+			return
+		}
+		if !s.limiter.Allow(c.Request.Context(), keyFn(c), rule) {
+			c.Header("Retry-After", "60")
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+			return
+		}
+		c.Next()
 	}
 }
 

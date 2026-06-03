@@ -64,13 +64,16 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 		Env: "test", HTTPAddr: ":0", JWTSecret: "test-secret", JWTTTL: time.Hour,
 		PublicBaseURL: "http://mcploom.test", CORSOrigins: []string{"*"},
 		UpstreamTimeout: 10 * time.Second,
+		// Generous limits so functional tests never trip the limiter; the
+		// limiter itself is exercised by dedicated tests.
+		RateLimitEnabled: true, AuthRateLimitPerMin: 10000, MCPRateLimitPerMin: 10000,
 	}
 	parsers := connector.NewRegistry()
 	parsers.Register(openapi.New())
 	exec := mcp.NewExecutor(cfg.UpstreamTimeout)
 	rt := mcp.NewRuntime(st, exec)
 
-	srv := New(cfg, st, rt, exec, parsers)
+	srv := New(cfg, st, rt, exec, parsers, nil)
 	ts := httptest.NewServer(srv.Handler())
 	return ts, func() { ts.Close(); st.Close() }
 }

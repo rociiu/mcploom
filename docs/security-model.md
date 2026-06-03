@@ -56,6 +56,20 @@
 - Upstream responses are read with an 8 MiB cap; spec downloads/uploads with a
   16 MiB cap — bounding memory per request.
 
+## Rate limiting
+
+- Requests are rate limited with a fixed-window limiter (`internal/ratelimit`):
+  **auth endpoints** (`/api/v1/auth/*`) per client IP, and the **public MCP
+  endpoint** (`/mcp/{slug}`) per workspace slug. Over-limit requests get `429`
+  with a `Retry-After` header.
+- Backed by **Redis** when reachable (shared across replicas); falls back to an
+  in-process limiter when no Redis is configured — so single-node deployments
+  need no Redis.
+- Fails **open**: if the limiter backend errors at request time, the request is
+  allowed, so a limiter outage can't take down the gateway.
+- Tunable via `MCPLOOM_RATELIMIT_ENABLED`, `MCPLOOM_RATELIMIT_AUTH_PER_MIN`,
+  `MCPLOOM_RATELIMIT_MCP_PER_MIN`.
+
 ## Audit logging
 
 - Security-relevant mutations are recorded per workspace in `audit_logs`

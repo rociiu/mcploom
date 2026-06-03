@@ -128,7 +128,8 @@ Dependency direction points inward: `domain` knows nothing about HTTP/SQL/MCP.
 - **MCP endpoint authN is slug-based in 0.1.x.** The `/mcp/{slug}` surface is
   gated by knowing the unguessable slug + the endpoint `enabled` flag. Stronger
   per-endpoint tokens are a 0.2.x roadmap item — see `docs/security-model.md`.
-- **Redis is provisioned but unused** so far (reserved for rate limiting).
+- **Redis backs rate limiting** (`internal/ratelimit`) when reachable; without
+  it the limiter falls back to in-memory, so single-node needs no Redis.
 
 ## How to extend
 

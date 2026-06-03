@@ -20,6 +20,7 @@ import (
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/openapi"
+	"github.com/mcploom/mcploom/internal/ratelimit"
 	"github.com/mcploom/mcploom/internal/secrets"
 	"github.com/mcploom/mcploom/internal/server"
 	"github.com/mcploom/mcploom/internal/store"
@@ -79,7 +80,10 @@ func run() error {
 	executor := mcp.NewExecutor(cfg.UpstreamTimeout)
 	runtime := mcp.NewRuntime(st, executor)
 
-	srv := server.New(cfg, st, runtime, executor, parsers)
+	// Rate limiter: Redis-backed when reachable, in-memory otherwise.
+	limiter := ratelimit.New(startupCtx, cfg.RedisURL)
+
+	srv := server.New(cfg, st, runtime, executor, parsers, limiter)
 
 	// Cancel the run context on SIGINT/SIGTERM so the server drains gracefully.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

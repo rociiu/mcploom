@@ -49,7 +49,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
   `os.Exit(0)` in `apps/api/main.go`.
 - **Acceptance:** SIGTERM drains in-flight requests before exit.
 
-### B2. Rate limiting (wire Redis at last) · **M**
+### B2. Rate limiting (wire Redis at last) · **M** · ✅ DONE
 - New `internal/ratelimit` package: token-bucket/fixed-window backed by
   `go-redis`, with an in-memory fallback when Redis is unreachable (so the
   self-hosted single-node case needs no Redis).

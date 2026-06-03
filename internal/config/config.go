@@ -34,6 +34,13 @@ type Config struct {
 	CORSOrigins []string
 	// UpstreamTimeout bounds each outbound REST call.
 	UpstreamTimeout time.Duration
+
+	// RateLimitEnabled toggles request rate limiting.
+	RateLimitEnabled bool
+	// AuthRateLimitPerMin caps register/login attempts per client IP per minute.
+	AuthRateLimitPerMin int
+	// MCPRateLimitPerMin caps requests to a workspace's /mcp endpoint per minute.
+	MCPRateLimitPerMin int
 }
 
 // Load reads configuration from the environment, applying defaults suitable for
@@ -51,6 +58,10 @@ func Load() (*Config, error) {
 		PublicBaseURL:   strings.TrimRight(getenv("MCPLOOM_PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
 		CORSOrigins:     splitCSV(getenv("MCPLOOM_CORS_ORIGINS", "http://localhost:3000")),
 		UpstreamTimeout: getdur("MCPLOOM_UPSTREAM_TIMEOUT", 30*time.Second),
+
+		RateLimitEnabled:    getbool("MCPLOOM_RATELIMIT_ENABLED", true),
+		AuthRateLimitPerMin: getint("MCPLOOM_RATELIMIT_AUTH_PER_MIN", 20),
+		MCPRateLimitPerMin:  getint("MCPLOOM_RATELIMIT_MCP_PER_MIN", 120),
 	}
 
 	if c.MasterKey == "" {
@@ -87,6 +98,24 @@ func getdur(key string, def time.Duration) time.Duration {
 	// Allow a bare integer to mean seconds.
 	if n, err := strconv.Atoi(v); err == nil {
 		return time.Duration(n) * time.Second
+	}
+	return def
+}
+
+func getint(key string, def int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
+func getbool(key string, def bool) bool {
+	if v := os.Getenv(key); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
 	}
 	return def
 }

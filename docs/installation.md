@@ -22,7 +22,8 @@ See [docker.md](docker.md) for details and production notes.
 
 ## Option B — From source
 
-Requirements: Go 1.25+, Node 22+, PostgreSQL 14+, Redis (optional in 0.1.x).
+Requirements: Go 1.25+, Node 22+, PostgreSQL 14+, Redis (optional — used for
+rate limiting across replicas; a single node falls back to an in-memory limiter).
 
 ```bash
 # 1. Configure
