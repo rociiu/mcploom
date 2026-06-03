@@ -94,8 +94,9 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 - **D1 · S · ✅ DONE** — Real `/pricing` and `/docs` routes (shared marketing
   header/footer; `/docs` is a hub linking to the repo docs).
-- **D2 · M** — Tests: Vitest + React Testing Library for `lib/api.ts` and key
-  components; a Playwright smoke test of the login→import→run flow (optional).
+- **D2 · M · ✅ DONE** — Vitest + React Testing Library: tests for `lib/api.ts`
+  (success / ApiError / auth header) and `SchemaForm` (typed values, required,
+  empty); `npm test` wired into CI.
 - **D3 · M** — UX: schema-driven argument forms in the Playground ✅ (Form/Raw
   JSON toggle, typed inputs from `input_schema`). Still pending: toasts for
   mutations, optimistic tool toggle, responsive mobile sidebar.

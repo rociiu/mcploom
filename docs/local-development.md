@@ -35,7 +35,9 @@ MCPLOOM_TEST_DATABASE_URL="postgres://$(whoami)@localhost:5432/mcploom_test?sslm
 ```bash
 cd apps/web
 npm install
-npm run dev     # http://localhost:3000
+npm run dev        # http://localhost:3000
+npm test           # Vitest unit/component tests
+npm run typecheck  # tsc --noEmit
 ```
 
 Set `NEXT_PUBLIC_API_URL=http://localhost:8080` (already in `.env.example`).
