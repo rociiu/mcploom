@@ -21,12 +21,15 @@ interface — every source type translates its native description into the same
 
 ## Next (0.2.x)
 
-- [ ] MCP endpoint auth (per-endpoint API keys / signed tokens)
-- [ ] Per-workspace and per-tool rate limiting (Redis-backed)
-- [ ] Response transformation / field filtering per tool
+- [x] MCP endpoint auth (per-endpoint API keys)
+- [x] Rate limiting (Redis-backed, per-IP auth + per-workspace MCP)
+- [x] SSRF guard for server-side fetches
+- [x] Audit log + UI
+- [x] Resource deletion (integrations, tools) & endpoint enable/disable
+- [ ] Per-tool rate limiting & response transformation / field filtering
 - [ ] Pagination helpers for list endpoints
 - [ ] Webhook → MCP (expose webhooks as callable tools + event streams)
-- [ ] Audit log UI
+- [ ] Team management & RBAC (invites, roles)
 
 ## Later
 

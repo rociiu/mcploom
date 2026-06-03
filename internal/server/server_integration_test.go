@@ -51,7 +51,8 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 	// Clean slate.
 	for _, tbl := range []string{
 		"audit_logs", "tool_invocations", "tools", "auth_profiles",
-		"mcp_endpoints", "integrations", "workspace_members", "workspaces", "users",
+		"mcp_endpoint_keys", "mcp_endpoints", "integrations",
+		"workspace_members", "workspaces", "users",
 		"mcploom_schema_migrations",
 	} {
 		_, _ = st.Pool().Exec(ctx, "DROP TABLE IF EXISTS "+tbl+" CASCADE")
@@ -355,6 +356,78 @@ func TestEndpointEnableDisable(t *testing.T) {
 	c.do("PATCH", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID), map[string]any{"enabled": true})
 	if got := mcpList(); got != http.StatusOK {
 		t.Fatalf("re-enabled endpoint: expected 200, got %d", got)
+	}
+}
+
+func TestMCPEndpointKeyAuth(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	c := &apiClient{t: t, base: base}
+	c.token = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "keys@test.io", "name": "k", "password": "supersecret",
+	})["token"].(string)
+	ws := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Keys WS"})["workspace"].(map[string]any)
+	wsID := ws["id"].(string)
+	slug := ws["slug"].(string)
+
+	// mcpStatus issues a tools/list with an optional endpoint key.
+	mcpStatus := func(key string) int {
+		req, _ := http.NewRequest("POST", base+"/mcp/"+slug,
+			bytes.NewReader([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if key != "" {
+			req.Header.Set("Authorization", "Bearer "+key)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("mcp request: %v", err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	// Open mode: no keys yet -> reachable without a key.
+	if got := mcpStatus(""); got != http.StatusOK {
+		t.Fatalf("open mode: expected 200, got %d", got)
+	}
+
+	// Create a key -> enforcement turns on.
+	created := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/endpoint/keys", wsID), map[string]any{"name": "ci"})
+	token := created["token"].(string)
+	if token == "" || created["key"].(map[string]any)["prefix"] == "" {
+		t.Fatal("expected a token and a key prefix on creation")
+	}
+
+	if got := mcpStatus(""); got != http.StatusUnauthorized {
+		t.Fatalf("no key after creating one: expected 401, got %d", got)
+	}
+	if got := mcpStatus("mlk_wrongkey"); got != http.StatusUnauthorized {
+		t.Fatalf("wrong key: expected 401, got %d", got)
+	}
+	if got := mcpStatus(token); got != http.StatusOK {
+		t.Fatalf("valid key: expected 200, got %d", got)
+	}
+
+	// Revoke the only key -> back to open mode.
+	keys := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/endpoint/keys", wsID))["keys"].([]any)
+	keyID := keys[0].(map[string]any)["id"].(string)
+	req, _ := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/workspaces/%s/endpoint/keys/%s", base, wsID, keyID), nil)
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	resp, _ := http.DefaultClient.Do(req)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("revoke: expected 204, got %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	if got := mcpStatus(""); got != http.StatusOK {
+		t.Fatalf("after revoking last key: expected open mode 200, got %d", got)
+	}
+	// A presented key must always validate, so the revoked token is now rejected.
+	if got := mcpStatus(token); got != http.StatusUnauthorized {
+		t.Fatalf("revoked key presented: expected 401, got %d", got)
 	}
 }
 

@@ -87,6 +87,22 @@ type MCPEndpoint struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+// EndpointKey is an API key that authenticates requests to a workspace's public
+// MCP endpoint. Only the hash is persisted; the plaintext is returned once at
+// creation and never again.
+type EndpointKey struct {
+	ID          uuid.UUID  `json:"id"`
+	WorkspaceID uuid.UUID  `json:"workspace_id"`
+	Name        string     `json:"name"`
+	Prefix      string     `json:"prefix"`
+	CreatedAt   time.Time  `json:"created_at"`
+	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
+	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
+}
+
+// Active reports whether the key has not been revoked.
+func (k EndpointKey) Active() bool { return k.RevokedAt == nil }
+
 // HTTPMethod is a normalized HTTP verb.
 type HTTPMethod string
 

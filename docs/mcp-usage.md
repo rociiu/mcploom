@@ -10,6 +10,14 @@ It speaks MCP over **streamable HTTP** (JSON-RPC 2.0). Every enabled tool in the
 workspace is advertised; calling one proxies to the upstream REST API with auth
 injected.
 
+## Authentication
+
+If the workspace has created an **access key** (Settings → Access keys), every
+request must present it as `Authorization: Bearer <key>` (or `X-MCP-Key: <key>`,
+or `?key=<key>`). A workspace with no keys is open. See
+[security-model.md](security-model.md#the-public-mcp-endpoint). Add `-H
+'Authorization: Bearer <key>'` to the curl examples below when a key is set.
+
 ## Quick check with curl
 
 List tools:
@@ -38,11 +46,14 @@ curl -s http://localhost:8080/mcp/acme-inc-ab12 \
   "mcpServers": {
     "acme": {
       "type": "streamable-http",
-      "url": "http://localhost:8080/mcp/acme-inc-ab12"
+      "url": "http://localhost:8080/mcp/acme-inc-ab12",
+      "headers": { "Authorization": "Bearer mlk_your_key_here" }
     }
   }
 }
 ```
+
+(Omit `headers` if the endpoint has no access keys.)
 
 ## Cursor
 
@@ -51,7 +62,10 @@ In `~/.cursor/mcp.json` (or project `.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {
-    "acme": { "url": "http://localhost:8080/mcp/acme-inc-ab12" }
+    "acme": {
+      "url": "http://localhost:8080/mcp/acme-inc-ab12",
+      "headers": { "Authorization": "Bearer mlk_your_key_here" }
+    }
   }
 }
 ```
@@ -72,5 +86,5 @@ as the MCP runtime, so what you see in the Playground is what an agent gets.
 ## Notes
 
 - Disabled tools and disabled endpoints are not served.
-- The endpoint slug is effectively a secret in 0.1.x — see
-  [security-model.md](security-model.md) for the hardening roadmap.
+- Protect the endpoint with an access key (Settings → Access keys); a workspace
+  with no keys is open and reachable with just the slug.

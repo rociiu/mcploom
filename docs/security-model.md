@@ -36,12 +36,16 @@
 
 ## The public MCP endpoint
 
-- `/mcp/{slug}` is reachable without a dashboard session — it is the agent-facing
-  surface. Access is gated by knowing the (unguessable) slug and by the
-  endpoint's `enabled` flag.
-- **Roadmap (0.2.x):** per-endpoint API keys / signed tokens for stronger
-  authn on the MCP surface. Until then, treat the slug as a bearer secret and
-  run MCPLoom behind your own gateway/VPN for sensitive upstreams.
+- `/mcp/{slug}` is the agent-facing surface; it has no dashboard session.
+- **Per-endpoint API keys** authenticate requests. Keys are high-entropy random
+  tokens; only their SHA-256 hash is stored, and the plaintext is shown once at
+  creation. Agents present a key as `Authorization: Bearer <key>` (or `X-MCP-Key`,
+  or `?key=`). Keys can be created and revoked per workspace.
+- **Open vs enforced:** a workspace with no active keys is *open* (reachable with
+  just the slug) — creating the first key turns enforcement on. Set
+  `MCPLOOM_MCP_REQUIRE_AUTH=true` to require a key even when none exist (managed
+  posture). A presented key must always validate, so revoked keys are rejected.
+- The endpoint's `enabled` flag still gates access independently (`403` when off).
 
 ## Outbound requests (SSRF)
 

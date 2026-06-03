@@ -51,6 +51,11 @@ type Config struct {
 	SSRFProtectUpstream bool
 	// SSRFAllowHosts optionally restricts guarded fetches to these hostnames.
 	SSRFAllowHosts []string
+
+	// MCPRequireAuth, when true, requires a valid endpoint key on every MCP
+	// request even for workspaces that have created no keys (managed posture).
+	// When false (default), an endpoint with no keys is open.
+	MCPRequireAuth bool
 }
 
 // Load reads configuration from the environment, applying defaults suitable for
@@ -76,6 +81,8 @@ func Load() (*Config, error) {
 		SSRFProtectImport:   getbool("MCPLOOM_SSRF_PROTECT_IMPORT", true),
 		SSRFProtectUpstream: getbool("MCPLOOM_SSRF_PROTECT_UPSTREAM", false),
 		SSRFAllowHosts:      splitCSV(getenv("MCPLOOM_SSRF_ALLOW_HOSTS", "")),
+
+		MCPRequireAuth: getbool("MCPLOOM_MCP_REQUIRE_AUTH", false),
 	}
 
 	if c.MasterKey == "" {

@@ -83,6 +83,14 @@ export interface AnalyticsSummary {
   total_requests: number; success_rate: number; avg_latency_ms: number; error_count: number;
 }
 export interface ToolUsage { tool_name: string; requests: number; success_rate: number; }
+export interface EndpointKey {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at?: string;
+  revoked_at?: string;
+}
 export interface AuditLog {
   id: string;
   action: string;
@@ -115,6 +123,15 @@ export const workspaceApi = {
       `/api/v1/workspaces/${ws}/endpoint`,
       { enabled },
     ),
+  listKeys: (ws: string) =>
+    api.get<{ keys: EndpointKey[] }>(`/api/v1/workspaces/${ws}/endpoint/keys`),
+  createKey: (ws: string, name: string) =>
+    api.post<{ key: EndpointKey; token: string }>(
+      `/api/v1/workspaces/${ws}/endpoint/keys`,
+      { name },
+    ),
+  revokeKey: (ws: string, keyID: string) =>
+    api.del<void>(`/api/v1/workspaces/${ws}/endpoint/keys/${keyID}`),
 };
 
 const w = (ws: string) => `/api/v1/workspaces/${ws}`;

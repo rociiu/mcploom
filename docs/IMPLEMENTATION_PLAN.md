@@ -76,7 +76,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ## Milestone C — Security on the MCP surface + multi-user
 
-### C1. Per-endpoint MCP authentication (ROADMAP 0.2.x) · **M**
+### C1. Per-endpoint MCP authentication (ROADMAP 0.2.x) · **M** · ✅ DONE
 - Issue hashed API keys per `mcp_endpoint`; require `Authorization` (or a query
   token) on `/mcp/:slug`; manage (create/revoke) in the dashboard. Keep an
   "open" mode for trusted self-hosted setups.
@@ -122,8 +122,12 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 **A1 + A2 + A3 + B1 + B4 — ✅ SHIPPED (`0.1.1`).** Finished the original spec
 (audit logging, lifecycle, publish control), made shutdown safe, and added CI.
 
-**Next up — `0.2.0` security release:** B2 (rate limiting), B3 (SSRF guard), and
-C1 (per-endpoint MCP authentication).
+**`0.2.0` security release — ✅ SHIPPED:** B2 (rate limiting), B3 (SSRF guard),
+and C1 (per-endpoint MCP authentication) are all done.
+
+**Next up:** C2 (team management / RBAC), or Milestone D (frontend polish:
+`/pricing` & `/docs` routes, frontend tests, schema-driven Playground forms), or
+E2 (GraphQL→MCP connector — highest-signal roadmap item).
 
 ## Testing expectations for each item
 - Backend logic → table-driven unit tests; anything touching HTTP/store/runtime →

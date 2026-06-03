@@ -141,6 +141,9 @@ func (s *Server) routes() {
 	{
 		ws.GET("/endpoint", s.handleGetEndpoint)
 		ws.PATCH("/endpoint", s.handleUpdateEndpoint)
+		ws.GET("/endpoint/keys", s.handleListEndpointKeys)
+		ws.POST("/endpoint/keys", s.handleCreateEndpointKey)
+		ws.DELETE("/endpoint/keys/:keyID", s.handleRevokeEndpointKey)
 
 		ws.GET("/integrations", s.handleListIntegrations)
 		ws.POST("/integrations", s.handleCreateIntegration)

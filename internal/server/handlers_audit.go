@@ -23,6 +23,8 @@ const (
 	auditToolUpdated        = "tool.updated"
 	auditToolDeleted        = "tool.deleted"
 	auditEndpointUpdated    = "endpoint.updated"
+	auditEndpointKeyCreated = "endpoint.key_created"
+	auditEndpointKeyRevoked = "endpoint.key_revoked"
 )
 
 // audit writes an audit entry best-effort. It never blocks or fails the caller;

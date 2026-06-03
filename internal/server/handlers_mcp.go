@@ -38,6 +38,13 @@ func (s *Server) handleMCP(c *gin.Context) {
 		return
 	}
 
+	// Per-endpoint API-key authentication (open mode when the workspace has no
+	// keys and MCPLOOM_MCP_REQUIRE_AUTH is false). Writes 401 and aborts on
+	// failure.
+	if !s.authorizeMCP(c, ws.ID) {
+		return
+	}
+
 	handler, err := s.runtime.HandlerFor(c.Request.Context(), ws.ID)
 	if err != nil {
 		serverError(c, err)
