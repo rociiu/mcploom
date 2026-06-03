@@ -56,6 +56,17 @@
 - Upstream responses are read with an 8 MiB cap; spec downloads/uploads with a
   16 MiB cap — bounding memory per request.
 
+## Audit logging
+
+- Security-relevant mutations are recorded per workspace in `audit_logs`
+  (workspace/integration/tool create, import, auth-config, delete) with the
+  acting user and a timestamp.
+- Auth configuration is audited by **type only** — secret values are never
+  written to the audit log.
+- Writes are best-effort and never block or fail the operation they describe.
+- Entries are readable via `GET /api/v1/workspaces/{id}/audit-logs` (scoped to
+  members) and surfaced in the dashboard under Settings → Activity.
+
 ## Reporting vulnerabilities
 
 Email `security@mcploom.dev` with details. Please do not open public issues for

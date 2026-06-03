@@ -85,10 +85,34 @@ GET /api/v1/workspaces/{workspaceID}/endpoint
 - `GET    .../tools/{toolID}` — detail (includes input/output schema)
 - `PATCH  .../tools/{toolID}` — `{ "enabled": false }`, `{ "name": "..." }`, `{ "description": "..." }`
 - `POST   .../tools/{toolID}/run` — `{ "arguments": { ... } }` (returns request/response/headers/status/latency)
+- `DELETE .../tools/{toolID}` — remove a single tool (`204 No Content`)
 
-Editing or disabling a tool immediately updates the live MCP server.
+Editing, disabling, or deleting a tool immediately updates the live MCP server.
+
+## Deleting an integration
+
+```http
+DELETE /api/v1/workspaces/{workspaceID}/integrations/{integrationID}
+```
+
+Returns `204 No Content`. Deleting an integration cascades: its generated tools
+and stored auth profile are removed too, and the workspace's MCP server is
+refreshed. A delete scoped to a workspace you don't belong to returns `404`.
 
 ## Re-importing
 
 Re-running import replaces the integration's tools with the freshly generated
 set (in a single transaction), so iterating on a spec is safe.
+
+## Activity / audit log
+
+Every mutation above is recorded in the workspace audit log
+(`integration.created`, `integration.spec_imported`, `integration.auth_configured`,
+`integration.deleted`, `tool.updated`, `tool.deleted`, `workspace.created`):
+
+```http
+GET /api/v1/workspaces/{workspaceID}/audit-logs?limit=50&offset=0
+```
+
+The dashboard surfaces this under Settings → Activity. Auth configuration is
+logged by *type* only — secret values are never recorded.

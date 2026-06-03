@@ -46,9 +46,10 @@ Dependencies point inward: `domain` knows nothing about HTTP or SQL.
 ### One runtime, every tenant
 There is no per-customer MCP server. `mcp.Runtime` lazily builds a `mcp-go`
 server per workspace from that workspace's enabled tools and caches it. Any
-mutation (import, auth change, tool edit) calls `Runtime.Invalidate` so the next
-request rebuilds with fresh definitions. The streamable HTTP transport runs in
-**stateless** mode, so the gateway scales horizontally.
+mutation (import, auth change, tool edit, tool/integration delete) calls
+`Runtime.Invalidate` so the next request rebuilds with fresh definitions. The
+streamable HTTP transport runs in **stateless** mode, so the gateway scales
+horizontally.
 
 ### Source-agnostic tools
 Every upstream type produces the same `connector.ToolBlueprint`. The runtime and
