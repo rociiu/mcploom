@@ -1,0 +1,11 @@
+# Normalize line endings.
+* text=auto eol=lf
+
+# Binary / non-diffable.
+*.png binary
+*.jpg binary
+*.ico binary
+
+# Mark generated files (excluded from diffs and language stats).
+go.sum linguist-generated=true
+apps/web/package-lock.json linguist-generated=true

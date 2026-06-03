@@ -217,3 +217,29 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
 MCP calls in the tool metric) are small ops wins; F8 (render the analytics
 timeseries chart) and F10 (list pagination UI) are frontend polish; web ESLint
 rounds out F4. Then the P3 roadmap features.
+
+---
+
+## Open-source readiness (2026-06-04)
+
+Audited the repo as an OSS project. Community-health text files already existed
+(LICENSE/MIT, README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CHANGELOG,
+ROADMAP, AGENTS).
+
+**Added this pass:**
+- `.github/ISSUE_TEMPLATE/` (bug + feature YAML forms + `config.yml` routing
+  security to the policy and questions to Discussions), `PULL_REQUEST_TEMPLATE.md`,
+  `CODEOWNERS` (placeholder team).
+- `.github/dependabot.yml` (gomod, npm, github-actions, docker — weekly, grouped).
+- `.editorconfig`, `.gitattributes` (LF normalization + generated-file marks),
+  `apps/web/.nvmrc` + `engines.node>=22`, `SUPPORT.md`.
+- README badges (CI, license, Go, PRs-welcome).
+
+**Still recommended (deferred):**
+- **Release automation** — tag → build + publish container images (GHCR) and
+  binaries (e.g. GoReleaser). Needs registry secrets; left as a follow-up.
+- **Web ESLint config** — pairs with F4 (Go staticcheck already in CI).
+- Replace `CODEOWNERS`/badge org placeholders (`mcploom/…`) with the real repo;
+  enable branch protection requiring the CI check.
+- Optional: `FUNDING.yml`, `GOVERNANCE.md`/`MAINTAINERS`, README screenshots/GIF,
+  and publishing the dashboard API as an OpenAPI doc.

@@ -1,0 +1,8 @@
+# Default reviewers for everything. Replace with real GitHub usernames/teams.
+* @mcploom/maintainers
+
+# Area owners (adjust as the team grows):
+# /internal/mcp/        @mcploom/runtime
+# /internal/graphql/    @mcploom/connectors
+# /apps/web/            @mcploom/frontend
+# /docs/                @mcploom/docs

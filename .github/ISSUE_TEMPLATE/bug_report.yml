@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a problem with MCPLoom
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug! Please **do not** include secrets, tokens, API
+        keys, or `.env` contents in this report.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A clear description of the bug, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create an integration with …
+        2. Import spec …
+        3. Call tool …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: Release tag or `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - API / backend
+        - Frontend / dashboard
+        - MCP runtime / execution
+        - OpenAPI or GraphQL parsing
+        - Auth / secrets
+        - Docker / deployment
+        - Docs
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, deployment (docker-compose vs from source), and Go/Node/Postgres versions if relevant.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Redact anything sensitive.
+      render: shell

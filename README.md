@@ -7,6 +7,11 @@
 Upload an OpenAPI spec, configure auth, and get a live Model Context Protocol
 endpoint that Claude, Cursor, Codex, and other agents can use immediately.
 
+[![CI](https://github.com/mcploom/mcploom/actions/workflows/ci.yml/badge.svg)](https://github.com/mcploom/mcploom/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Go 1.25](https://img.shields.io/badge/go-1.25-00ADD8.svg)](go.mod)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
 [Quickstart](#quickstart) · [Architecture](docs/architecture.md) · [Docs](docs/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
