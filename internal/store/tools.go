@@ -62,7 +62,8 @@ func (s *Store) queryTools(ctx context.Context, query string, args ...any) ([]do
 	}
 	defer rows.Close()
 
-	var out []domain.Tool
+	// Return a non-nil slice so empty results marshal to [] rather than null.
+	out := []domain.Tool{}
 	for rows.Next() {
 		t, err := scanTool(rows)
 		if err != nil {
@@ -112,6 +113,21 @@ func (s *Store) UpdateTool(ctx context.Context, workspaceID, toolID uuid.UUID, u
 		return domain.Tool{}, fmt.Errorf("store: update tool: %w", err)
 	}
 	return t, nil
+}
+
+// DeleteTool removes a tool scoped to its workspace. Returns ErrNotFound if no
+// matching tool exists in the workspace.
+func (s *Store) DeleteTool(ctx context.Context, workspaceID, toolID uuid.UUID) error {
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM tools WHERE id = $1 AND workspace_id = $2`,
+		toolID, workspaceID)
+	if err != nil {
+		return fmt.Errorf("store: delete tool: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // --- mcp.ToolSource implementation -----------------------------------------

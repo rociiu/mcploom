@@ -31,6 +31,35 @@ func (s *Server) handleListIntegrations(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"integrations": items})
 }
 
+// handleDeleteIntegration removes an integration and (by cascade) its tools and
+// auth profile, then refreshes the live MCP server.
+func (s *Server) handleDeleteIntegration(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	wsID := currentWorkspace(c)
+
+	// Scoped lookup first: returns 404 for missing or cross-tenant ids.
+	integration, err := s.store.GetIntegration(c.Request.Context(), wsID, integrationID)
+	if err != nil {
+		notFound(c, "integration not found")
+		return
+	}
+	if err := s.store.DeleteIntegration(c.Request.Context(), wsID, integrationID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(c, "integration not found")
+			return
+		}
+		serverError(c, err)
+		return
+	}
+	s.runtime.Invalidate(wsID)
+	s.auditCtx(c, auditIntegrationDeleted, integration.Name, gin.H{"integration_id": integration.ID})
+	c.Status(http.StatusNoContent)
+}
+
 func (s *Server) handleCreateIntegration(c *gin.Context) {
 	var req createIntegrationRequest
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == "" {

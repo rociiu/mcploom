@@ -220,6 +220,59 @@ func TestEndToEndFlow(t *testing.T) {
 	}
 }
 
+func TestDeleteIntegrationCascadesAndScopes(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer upstream.Close()
+
+	// Owner sets up a workspace with an integration + generated tools.
+	owner := &apiClient{t: t, base: base}
+	reg := owner.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "owner@del.test", "name": "o", "password": "supersecret",
+	})
+	owner.token = reg["token"].(string)
+	wsID := owner.do("POST", "/api/v1/workspaces", map[string]any{"name": "Del WS"})["workspace"].(map[string]any)["id"].(string)
+	intID := owner.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "API", "base_url": upstream.URL})["integration"].(map[string]any)["id"].(string)
+	spec := `{"openapi":"3.0.0","info":{"title":"X","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok"}}}},"/b":{"get":{"responses":{"200":{"description":"ok"}}}}}}`
+	owner.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID), map[string]any{"spec": spec})
+
+	if got := len(owner.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)); got != 2 {
+		t.Fatalf("expected 2 tools before delete, got %d", got)
+	}
+
+	// A different tenant must not be able to delete the integration (404).
+	other := &apiClient{t: t, base: base}
+	other.token = other.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "intruder@del.test", "name": "i", "password": "supersecret",
+	})["token"].(string)
+	req, _ := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/workspaces/%s/integrations/%s", base, wsID, intID), nil)
+	req.Header.Set("Authorization", "Bearer "+other.token)
+	resp, _ := http.DefaultClient.Do(req)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("cross-tenant delete: expected 404, got %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	// Owner deletes the integration; its tools are removed by cascade.
+	req, _ = http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/workspaces/%s/integrations/%s", base, wsID, intID), nil)
+	req.Header.Set("Authorization", "Bearer "+owner.token)
+	resp, _ = http.DefaultClient.Do(req)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete: expected 204, got %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	if got := len(owner.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)); got != 0 {
+		t.Fatalf("expected 0 tools after integration delete (cascade), got %d", got)
+	}
+}
+
 func TestCrossTenantIsolation(t *testing.T) {
 	ts, cleanup := setupServer(t)
 	defer cleanup()

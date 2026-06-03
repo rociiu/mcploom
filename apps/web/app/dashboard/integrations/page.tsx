@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Plug } from "lucide-react";
+import { Plug, Trash2 } from "lucide-react";
 import { integrationApi } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, Spinner } from "@/components/ui";
@@ -10,10 +10,20 @@ import { Badge, Button, Card, CardContent, Spinner } from "@/components/ui";
 export default function IntegrationsPage() {
   const { activeWorkspace } = useSession();
   const ws = activeWorkspace?.id;
+  const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["integrations", ws],
     queryFn: () => integrationApi.list(ws!),
     enabled: !!ws,
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => integrationApi.remove(ws!, id),
+    onSuccess: () => {
+      // Deleting an integration cascades to its tools.
+      qc.invalidateQueries({ queryKey: ["integrations", ws] });
+      qc.invalidateQueries({ queryKey: ["tools", ws] });
+    },
   });
 
   return (
@@ -33,11 +43,26 @@ export default function IntegrationsPage() {
           {data.integrations.map((i) => (
             <Card key={i.id}>
               <CardContent className="flex items-center justify-between py-4">
-                <div>
+                <div className="min-w-0">
                   <p className="font-medium">{i.name}</p>
-                  <p className="text-sm text-[var(--color-muted-fg)]">{i.base_url || "no base URL"}</p>
+                  <p className="truncate text-sm text-[var(--color-muted-fg)]">{i.base_url || "no base URL"}</p>
                 </div>
-                <Badge tone="primary">{i.source_type}</Badge>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Badge tone="primary">{i.source_type}</Badge>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete ${i.name}`}
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      if (confirm(`Delete "${i.name}" and all of its generated tools? This cannot be undone.`)) {
+                        remove.mutate(i.id);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 text-[var(--color-danger)]" />
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}

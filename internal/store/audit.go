@@ -43,7 +43,7 @@ func (s *Store) ListAuditLogs(ctx context.Context, workspaceID uuid.UUID, limit,
 	}
 	defer rows.Close()
 
-	var out []domain.AuditLog
+	out := []domain.AuditLog{}
 	for rows.Next() {
 		var (
 			e    domain.AuditLog

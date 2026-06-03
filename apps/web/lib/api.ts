@@ -53,6 +53,7 @@ export const api = {
   post: <T>(p: string, b?: unknown) => request<T>("POST", p, b),
   put: <T>(p: string, b?: unknown) => request<T>("PUT", p, b),
   patch: <T>(p: string, b?: unknown) => request<T>("PATCH", p, b),
+  del: <T>(p: string) => request<T>("DELETE", p),
 };
 
 // --- Domain types (mirror internal/domain) ---
@@ -122,6 +123,7 @@ export const integrationApi = {
       `${w(ws)}/integrations/${id}/import`, b),
   configureAuth: (ws: string, id: string, b: { type: string; config: unknown }) =>
     api.put<{ type: string; status: string }>(`${w(ws)}/integrations/${id}/auth`, b),
+  remove: (ws: string, id: string) => api.del<void>(`${w(ws)}/integrations/${id}`),
 };
 
 export const toolApi = {
@@ -131,6 +133,7 @@ export const toolApi = {
     api.patch<{ tool: Tool }>(`${w(ws)}/tools/${id}`, b),
   run: (ws: string, id: string, args: Record<string, unknown>) =>
     api.post<{ result: RunResult }>(`${w(ws)}/tools/${id}/run`, { arguments: args }),
+  remove: (ws: string, id: string) => api.del<void>(`${w(ws)}/tools/${id}`),
 };
 
 export const analyticsApi = {

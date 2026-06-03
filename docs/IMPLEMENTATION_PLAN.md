@@ -23,7 +23,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - Frontend: an "Activity" card on Settings (or a new tab).
 - **Acceptance:** importing a spec writes an audit row; integration test asserts it.
 
-### A2. Resource lifecycle / DELETE · **M**
+### A2. Resource lifecycle / DELETE · **M** · ✅ DONE (integrations + tools; workspace delete deferred)
 - `store`: `DeleteIntegration` (FK-cascades its tools + auth profile),
   `DeleteTool`, optionally `DeleteWorkspace` (owner-only). All workspace-scoped.
 - Routes: `DELETE .../integrations/:id`, `DELETE .../tools/:id`. Call

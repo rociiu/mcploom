@@ -35,6 +35,32 @@ func (s *Server) handleGetTool(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"tool": tool})
 }
 
+// handleDeleteTool removes a single tool and refreshes the live MCP server.
+func (s *Server) handleDeleteTool(c *gin.Context) {
+	toolID, err := uuid.Parse(c.Param("toolID"))
+	if err != nil {
+		badRequest(c, "invalid tool id")
+		return
+	}
+	wsID := currentWorkspace(c)
+	tool, err := s.store.GetTool(c.Request.Context(), wsID, toolID)
+	if err != nil {
+		notFound(c, "tool not found")
+		return
+	}
+	if err := s.store.DeleteTool(c.Request.Context(), wsID, toolID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(c, "tool not found")
+			return
+		}
+		serverError(c, err)
+		return
+	}
+	s.runtime.Invalidate(wsID)
+	s.auditCtx(c, auditToolDeleted, tool.Name, nil)
+	c.Status(http.StatusNoContent)
+}
+
 type updateToolRequest struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`

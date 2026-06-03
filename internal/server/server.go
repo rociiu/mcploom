@@ -96,11 +96,13 @@ func (s *Server) routes() {
 		ws.POST("/integrations", s.handleCreateIntegration)
 		ws.POST("/integrations/:integrationID/import", s.handleImportSpec)
 		ws.PUT("/integrations/:integrationID/auth", s.handleConfigureAuth)
+		ws.DELETE("/integrations/:integrationID", s.handleDeleteIntegration)
 
 		ws.GET("/tools", s.handleListTools)
 		ws.GET("/tools/:toolID", s.handleGetTool)
 		ws.PATCH("/tools/:toolID", s.handleUpdateTool)
 		ws.POST("/tools/:toolID/run", s.handleRunTool)
+		ws.DELETE("/tools/:toolID", s.handleDeleteTool)
 
 		ws.GET("/analytics/summary", s.handleAnalyticsSummary)
 		ws.GET("/analytics/timeseries", s.handleAnalyticsTimeseries)

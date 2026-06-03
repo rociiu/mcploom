@@ -17,9 +17,11 @@ import (
 const (
 	auditWorkspaceCreated   = "workspace.created"
 	auditIntegrationCreated = "integration.created"
+	auditIntegrationDeleted = "integration.deleted"
 	auditSpecImported       = "integration.spec_imported"
 	auditAuthConfigured     = "integration.auth_configured"
 	auditToolUpdated        = "tool.updated"
+	auditToolDeleted        = "tool.deleted"
 )
 
 // audit writes an audit entry best-effort. It never blocks or fails the caller;

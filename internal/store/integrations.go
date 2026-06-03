@@ -40,7 +40,7 @@ func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID) ([]
 	}
 	defer rows.Close()
 
-	var out []domain.Integration
+	out := []domain.Integration{}
 	for rows.Next() {
 		var in domain.Integration
 		if err := rows.Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt); err != nil {
@@ -93,6 +93,22 @@ func (s *Store) UpdateBaseURL(ctx context.Context, workspaceID, integrationID uu
 		baseURL, integrationID, workspaceID)
 	if err != nil {
 		return fmt.Errorf("store: update base url: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteIntegration removes an integration scoped to its workspace. Its tools
+// and auth profile are removed by ON DELETE CASCADE. Returns ErrNotFound if no
+// matching integration exists in the workspace.
+func (s *Store) DeleteIntegration(ctx context.Context, workspaceID, integrationID uuid.UUID) error {
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM integrations WHERE id = $1 AND workspace_id = $2`,
+		integrationID, workspaceID)
+	if err != nil {
+		return fmt.Errorf("store: delete integration: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound

@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { toolApi, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, Input, Spinner } from "@/components/ui";
@@ -28,6 +28,11 @@ export default function ToolsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tools", ws] }),
   });
 
+  const remove = useMutation({
+    mutationFn: (id: string) => toolApi.remove(ws!, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tools", ws] }),
+  });
+
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;
 
   return (
@@ -42,7 +47,16 @@ export default function ToolsPage() {
       {isLoading ? <Spinner /> : data?.tools.length ? (
         <div className="space-y-2">
           {data.tools.map((t) => (
-            <ToolRow key={t.id} tool={t} onUpdate={(patch) => update.mutate({ id: t.id, patch })} />
+            <ToolRow
+              key={t.id}
+              tool={t}
+              onUpdate={(patch) => update.mutate({ id: t.id, patch })}
+              onDelete={() => {
+                if (confirm(`Delete tool "${t.name}"? It will be removed from the MCP endpoint.`)) {
+                  remove.mutate(t.id);
+                }
+              }}
+            />
           ))}
         </div>
       ) : (
@@ -54,7 +68,15 @@ export default function ToolsPage() {
   );
 }
 
-function ToolRow({ tool, onUpdate }: { tool: Tool; onUpdate: (p: Partial<Pick<Tool, "name" | "description" | "enabled">>) => void }) {
+function ToolRow({
+  tool,
+  onUpdate,
+  onDelete,
+}: {
+  tool: Tool;
+  onUpdate: (p: Partial<Pick<Tool, "name" | "description" | "enabled">>) => void;
+  onDelete: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(tool.name);
@@ -94,7 +116,12 @@ function ToolRow({ tool, onUpdate }: { tool: Tool; onUpdate: (p: Partial<Pick<To
                 </div>
               </div>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Rename / edit description</Button>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Rename / edit description</Button>
+                <Button size="sm" variant="ghost" onClick={onDelete}>
+                  <Trash2 className="h-4 w-4 text-[var(--color-danger)]" /> Delete
+                </Button>
+              </div>
             )}
 
             <div>
