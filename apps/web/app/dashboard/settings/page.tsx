@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Trash2 } from "lucide-react";
-import { auditApi, workspaceApi, type AuditLog } from "@/lib/api";
+import { auditApi, teamApi, workspaceApi, type AuditLog, type Role } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Spinner } from "@/components/ui";
 
@@ -85,6 +86,8 @@ export default function SettingsPage() {
 
       <EndpointKeys wsID={ws} />
 
+      <Team wsID={ws} />
+
       <Card>
         <CardHeader><CardTitle>Account</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
@@ -117,6 +120,8 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <DangerZone wsID={ws} />
     </div>
   );
 }
@@ -126,6 +131,168 @@ function actionLabel(action: AuditLog["action"]): string {
   const last = action.split(".").pop() ?? action;
   const words = last.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const roleTone: Record<Role, "primary" | "success" | "neutral"> = {
+  owner: "primary",
+  admin: "success",
+  member: "neutral",
+};
+
+function Team({ wsID }: { wsID: string }) {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("member");
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+
+  const members = useQuery({ queryKey: ["members", wsID], queryFn: () => teamApi.members(wsID) });
+  const invites = useQuery({ queryKey: ["invitations", wsID], queryFn: () => teamApi.invitations(wsID) });
+
+  const myRole = members.data?.members.find((m) => m.user_id === user?.id)?.role ?? "member";
+  const canManage = myRole === "owner" || myRole === "admin";
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["members", wsID] });
+    qc.invalidateQueries({ queryKey: ["invitations", wsID] });
+  };
+
+  const invite = useMutation({
+    mutationFn: () => teamApi.invite(wsID, email.trim(), role),
+    onSuccess: (res) => { setInviteLink(res.accept_url); setEmail(""); invalidate(); },
+  });
+  const changeRole = useMutation({
+    mutationFn: (v: { id: string; role: Role }) => teamApi.updateRole(wsID, v.id, v.role),
+    onSuccess: invalidate,
+  });
+  const removeMember = useMutation({
+    mutationFn: (id: string) => teamApi.removeMember(wsID, id),
+    onSuccess: invalidate,
+  });
+  const revokeInvite = useMutation({
+    mutationFn: (id: string) => teamApi.revokeInvitation(wsID, id),
+    onSuccess: invalidate,
+  });
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>Team</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        {members.isLoading ? <Spinner /> : (
+          <ul className="divide-y text-sm">
+            {members.data?.members.map((m) => (
+              <li key={m.user_id} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="font-medium">{m.name || m.email}</span>
+                  <span className="block truncate text-xs text-[var(--color-muted-fg)]">{m.email}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {canManage && m.user_id !== user?.id ? (
+                    <select
+                      className="rounded-[var(--radius)] border bg-transparent px-2 py-1 text-xs focus:outline-none"
+                      value={m.role}
+                      onChange={(e) => changeRole.mutate({ id: m.user_id, role: e.target.value as Role })}
+                    >
+                      {(["owner", "admin", "member"] as Role[]).map((r) => (
+                        <option key={r} value={r} disabled={r === "owner" && myRole !== "owner"}>{r}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Badge tone={roleTone[m.role]}>{m.role}</Badge>
+                  )}
+                  {canManage && m.user_id !== user?.id && (
+                    <Button variant="ghost" size="icon" aria-label="Remove member"
+                      onClick={() => { if (confirm(`Remove ${m.email} from this workspace?`)) removeMember.mutate(m.user_id); }}>
+                      <Trash2 className="h-4 w-4 text-[var(--color-danger)]" />
+                    </Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {canManage && (
+          <>
+            <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (email.trim()) invite.mutate(); }}>
+              <Input className="flex-1" type="email" placeholder="teammate@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <select className="rounded-[var(--radius)] border bg-transparent px-2 text-sm focus:outline-none"
+                value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                <option value="member">member</option>
+                <option value="admin">admin</option>
+                {myRole === "owner" && <option value="owner">owner</option>}
+              </select>
+              <Button type="submit" disabled={invite.isPending}>{invite.isPending ? <Spinner /> : "Invite"}</Button>
+            </form>
+
+            {inviteLink && (
+              <div className="space-y-2 rounded-[var(--radius)] border border-[var(--color-success)] bg-[var(--color-success)]/10 p-3">
+                <p className="text-xs font-medium">Share this invite link (no email is sent):</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 truncate rounded bg-[var(--color-muted)] px-2 py-1 text-xs">{inviteLink}</code>
+                  <Button variant="outline" size="icon" aria-label="Copy invite link"
+                    onClick={() => navigator.clipboard.writeText(inviteLink)}>
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setInviteLink(null)}>Done</Button>
+                </div>
+              </div>
+            )}
+
+            {invites.data?.invitations.length ? (
+              <div>
+                <p className="mb-1 text-xs font-medium text-[var(--color-muted-fg)]">Pending invitations</p>
+                <ul className="divide-y text-sm">
+                  {invites.data.invitations.map((i) => (
+                    <li key={i.id} className="flex items-center justify-between py-2">
+                      <span>{i.email} <Badge tone={roleTone[i.role]}>{i.role}</Badge></span>
+                      <Button variant="ghost" size="sm" onClick={() => revokeInvite.mutate(i.id)}>Revoke</Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function DangerZone({ wsID }: { wsID: string }) {
+  const { user, refresh } = useSession();
+  const router = useRouter();
+  const members = useQuery({ queryKey: ["members", wsID], queryFn: () => teamApi.members(wsID) });
+  const isOwner = members.data?.members.find((m) => m.user_id === user?.id)?.role === "owner";
+  const [busy, setBusy] = useState(false);
+
+  if (!isOwner) return null;
+
+  async function destroy() {
+    if (!confirm("Delete this workspace and everything in it? This cannot be undone.")) return;
+    setBusy(true);
+    try {
+      await workspaceApi.remove(wsID);
+      await refresh();
+      router.push("/dashboard");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="border-[var(--color-danger)]">
+      <CardHeader><CardTitle className="text-[var(--color-danger)]">Danger zone</CardTitle></CardHeader>
+      <CardContent className="flex items-center justify-between gap-3">
+        <p className="text-sm text-[var(--color-muted-fg)]">
+          Permanently delete this workspace, its integrations, tools, and keys.
+        </p>
+        <Button variant="danger" disabled={busy} onClick={destroy}>
+          {busy ? <Spinner /> : "Delete workspace"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
 }
 
 function EndpointKeys({ wsID }: { wsID: string }) {

@@ -30,7 +30,8 @@ export default function LoginPage() {
       const { token } = await authApi.login(values);
       setToken(token);
       await refresh();
-      router.push("/dashboard");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") ? next : "/dashboard");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Login failed");
     }

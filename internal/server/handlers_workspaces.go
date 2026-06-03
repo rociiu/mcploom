@@ -8,7 +8,25 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mcploom/mcploom/internal/domain"
 )
+
+// handleDeleteWorkspace permanently deletes a workspace and all its resources.
+// Owner-only.
+func (s *Server) handleDeleteWorkspace(c *gin.Context) {
+	if !ensureRole(c, domain.RoleOwner) {
+		return
+	}
+	wsID := currentWorkspace(c)
+	if err := s.store.DeleteWorkspace(c.Request.Context(), wsID); err != nil {
+		serverError(c, err)
+		return
+	}
+	// Drop the cached MCP server; the workspace's audit log is cascade-deleted
+	// with it, so there's nothing to record.
+	s.runtime.Invalidate(wsID)
+	c.Status(http.StatusNoContent)
+}
 
 type createWorkspaceRequest struct {
 	Name string `json:"name"`
@@ -70,6 +88,9 @@ type updateEndpointRequest struct {
 // the enabled flag from the database on every request, so the change takes
 // effect immediately without touching the runtime's per-workspace cache.
 func (s *Server) handleUpdateEndpoint(c *gin.Context) {
+	if !ensureRole(c, domain.RoleAdmin) {
+		return
+	}
 	var req updateEndpointRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil {
 		badRequest(c, "request body must include a boolean 'enabled'")

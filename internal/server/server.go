@@ -132,6 +132,8 @@ func (s *Server) routes() {
 		authed.GET("/me", s.handleMe)
 		authed.GET("/workspaces", s.handleListWorkspaces)
 		authed.POST("/workspaces", s.handleCreateWorkspace)
+		// Accepting an invitation is not workspace-scoped: the user joins via token.
+		authed.POST("/invitations/accept", s.handleAcceptInvitation)
 	}
 
 	// Workspace-scoped routes. requireWorkspace enforces that the authenticated
@@ -139,6 +141,15 @@ func (s *Server) routes() {
 	ws := authed.Group("/workspaces/:workspaceID")
 	ws.Use(s.requireWorkspace())
 	{
+		// Workspace lifecycle + team management.
+		ws.DELETE("", s.handleDeleteWorkspace) // owner only
+		ws.GET("/members", s.handleListMembers)
+		ws.PATCH("/members/:userID", s.handleUpdateMemberRole)
+		ws.DELETE("/members/:userID", s.handleRemoveMember)
+		ws.GET("/invitations", s.handleListInvitations)
+		ws.POST("/invitations", s.handleCreateInvitation)
+		ws.DELETE("/invitations/:invitationID", s.handleRevokeInvitation)
+
 		ws.GET("/endpoint", s.handleGetEndpoint)
 		ws.PATCH("/endpoint", s.handleUpdateEndpoint)
 		ws.GET("/endpoint/keys", s.handleListEndpointKeys)

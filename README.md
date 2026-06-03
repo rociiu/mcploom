@@ -115,6 +115,7 @@ examples/      sample specs
 - [Local development](docs/local-development.md)
 - [Creating integrations](docs/creating-integrations.md)
 - [MCP usage](docs/mcp-usage.md)
+- [Team management & roles](docs/team-management.md)
 - [Security model](docs/security-model.md)
 - [Authentication providers](docs/authentication-providers.md)
 - [Architecture](docs/architecture.md)

@@ -52,7 +52,7 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 	for _, tbl := range []string{
 		"audit_logs", "tool_invocations", "tools", "auth_profiles",
 		"mcp_endpoint_keys", "mcp_endpoints", "integrations",
-		"workspace_members", "workspaces", "users",
+		"workspace_invitations", "workspace_members", "workspaces", "users",
 		"mcploom_schema_migrations",
 	} {
 		_, _ = st.Pool().Exec(ctx, "DROP TABLE IF EXISTS "+tbl+" CASCADE")
@@ -429,6 +429,90 @@ func TestMCPEndpointKeyAuth(t *testing.T) {
 	if got := mcpStatus(token); got != http.StatusUnauthorized {
 		t.Fatalf("revoked key presented: expected 401, got %d", got)
 	}
+}
+
+func TestTeamInviteAndRBAC(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	// Owner sets up a workspace.
+	owner := &apiClient{t: t, base: base}
+	owner.token = owner.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "owner@team.test", "name": "Owner", "password": "supersecret",
+	})["token"].(string)
+	wsID := owner.do("POST", "/api/v1/workspaces", map[string]any{"name": "Team WS"})["workspace"].(map[string]any)["id"].(string)
+
+	// Invitee registers separately.
+	member := &apiClient{t: t, base: base}
+	member.token = member.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "member@team.test", "name": "Member", "password": "supersecret",
+	})["token"].(string)
+
+	// Owner invites member@team.test as a member.
+	inv := owner.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/invitations", wsID),
+		map[string]any{"email": "member@team.test", "role": "member"})
+	token := inv["token"].(string)
+	if token == "" {
+		t.Fatal("expected an invitation token")
+	}
+
+	// Wrong account can't accept (email mismatch -> 403).
+	mismatchStatus := rawStatus(t, base, "POST", "/api/v1/invitations/accept", owner.token,
+		map[string]any{"token": token})
+	if mismatchStatus != http.StatusForbidden {
+		t.Fatalf("email-mismatch accept: expected 403, got %d", mismatchStatus)
+	}
+
+	// Invitee accepts.
+	accepted := member.do("POST", "/api/v1/invitations/accept", map[string]any{"token": token})
+	if accepted["workspace"].(map[string]any)["id"].(string) != wsID {
+		t.Fatal("accept did not join the right workspace")
+	}
+
+	// Member can now read the workspace's tools (200) ...
+	member.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))
+
+	// ... but is blocked (403) from rotating endpoint keys ...
+	if got := rawStatus(t, base, "POST", fmt.Sprintf("/api/v1/workspaces/%s/endpoint/keys", wsID), member.token, map[string]any{"name": "x"}); got != http.StatusForbidden {
+		t.Fatalf("member creating endpoint key: expected 403, got %d", got)
+	}
+	// ... and from deleting the workspace (403, owner-only).
+	if got := rawStatus(t, base, "DELETE", fmt.Sprintf("/api/v1/workspaces/%s", wsID), member.token, nil); got != http.StatusForbidden {
+		t.Fatalf("member deleting workspace: expected 403, got %d", got)
+	}
+
+	// Members list shows both users.
+	members := owner.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/members", wsID))["members"].([]any)
+	if len(members) != 2 {
+		t.Fatalf("expected 2 members, got %d", len(members))
+	}
+
+	// Owner can delete the workspace.
+	if got := rawStatus(t, base, "DELETE", fmt.Sprintf("/api/v1/workspaces/%s", wsID), owner.token, nil); got != http.StatusNoContent {
+		t.Fatalf("owner deleting workspace: expected 204, got %d", got)
+	}
+}
+
+// rawStatus performs a request and returns just the status code (for asserting
+// error responses without the fatal-on-4xx behavior of apiClient.do).
+func rawStatus(t *testing.T, base, method, path, token string, body any) int {
+	t.Helper()
+	var buf bytes.Buffer
+	if body != nil {
+		_ = json.NewEncoder(&buf).Encode(body)
+	}
+	req, _ := http.NewRequest(method, base+path, &buf)
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode
 }
 
 func TestCrossTenantIsolation(t *testing.T) {

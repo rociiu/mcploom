@@ -25,6 +25,11 @@ const (
 	auditEndpointUpdated    = "endpoint.updated"
 	auditEndpointKeyCreated = "endpoint.key_created"
 	auditEndpointKeyRevoked = "endpoint.key_revoked"
+	auditMemberInvited      = "member.invited"
+	auditMemberRoleChanged  = "member.role_changed"
+	auditMemberRemoved      = "member.removed"
+	auditInvitationRevoked  = "invitation.revoked"
+	auditWorkspaceDeleted   = "workspace.deleted"
 )
 
 // audit writes an audit entry best-effort. It never blocks or fails the caller;

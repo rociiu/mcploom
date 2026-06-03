@@ -7,10 +7,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/mcploom/mcploom/internal/domain"
 	"github.com/mcploom/mcploom/internal/store"
 )
 
 func (s *Server) handleListEndpointKeys(c *gin.Context) {
+	if !ensureRole(c, domain.RoleAdmin) {
+		return
+	}
 	keys, err := s.store.ListEndpointKeys(c.Request.Context(), currentWorkspace(c))
 	if err != nil {
 		serverError(c, err)
@@ -26,6 +30,9 @@ type createEndpointKeyRequest struct {
 // handleCreateEndpointKey mints a new MCP endpoint key. The plaintext key is
 // returned exactly once, in this response, and never stored.
 func (s *Server) handleCreateEndpointKey(c *gin.Context) {
+	if !ensureRole(c, domain.RoleAdmin) {
+		return
+	}
 	var req createEndpointKeyRequest
 	_ = c.ShouldBindJSON(&req)
 	name := strings.TrimSpace(req.Name)
@@ -46,6 +53,9 @@ func (s *Server) handleCreateEndpointKey(c *gin.Context) {
 }
 
 func (s *Server) handleRevokeEndpointKey(c *gin.Context) {
+	if !ensureRole(c, domain.RoleAdmin) {
+		return
+	}
 	keyID, err := uuid.Parse(c.Param("keyID"))
 	if err != nil {
 		badRequest(c, "invalid key id")

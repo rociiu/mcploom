@@ -83,7 +83,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - **Acceptance:** missing/invalid key → 401; valid key works; keys are stored
   hashed, shown once.
 
-### C2. Team management / RBAC · **L**
+### C2. Team management / RBAC · **L** · ✅ DONE
 - Invite members by email, accept flow, enforce the existing
   `owner|admin|member` roles on destructive ops (delete workspace = owner only).
 - **Acceptance:** a `member` cannot delete the workspace or rotate endpoint keys.
@@ -125,9 +125,9 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 **`0.2.0` security release — ✅ SHIPPED:** B2 (rate limiting), B3 (SSRF guard),
 and C1 (per-endpoint MCP authentication) are all done.
 
-**Next up:** C2 (team management / RBAC), or Milestone D (frontend polish:
-`/pricing` & `/docs` routes, frontend tests, schema-driven Playground forms), or
-E2 (GraphQL→MCP connector — highest-signal roadmap item).
+**Next up:** Milestone D (frontend polish: `/pricing` & `/docs` routes, frontend
+tests, schema-driven Playground forms), or E2 (GraphQL→MCP connector —
+highest-signal roadmap item), or E1 (pagination on list endpoints).
 
 ## Testing expectations for each item
 - Backend logic → table-driven unit tests; anything touching HTTP/store/runtime →

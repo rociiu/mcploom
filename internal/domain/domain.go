@@ -31,6 +31,53 @@ type Workspace struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Role is a member's permission level within a workspace.
+type Role string
+
+const (
+	RoleOwner  Role = "owner"
+	RoleAdmin  Role = "admin"
+	RoleMember Role = "member"
+)
+
+// Rank returns a comparable privilege level (higher = more privileged).
+func (r Role) Rank() int {
+	switch r {
+	case RoleOwner:
+		return 3
+	case RoleAdmin:
+		return 2
+	case RoleMember:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// AtLeast reports whether r is at least as privileged as min.
+func (r Role) AtLeast(min Role) bool { return r.Rank() >= min.Rank() }
+
+// Member is a user's membership in a workspace.
+type Member struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Email    string    `json:"email"`
+	Name     string    `json:"name"`
+	Role     Role      `json:"role"`
+	JoinedAt time.Time `json:"joined_at"`
+}
+
+// Invitation is a pending invite for an email to join a workspace.
+type Invitation struct {
+	ID          uuid.UUID  `json:"id"`
+	WorkspaceID uuid.UUID  `json:"workspace_id"`
+	Email       string     `json:"email"`
+	Role        Role       `json:"role"`
+	InvitedBy   *uuid.UUID `json:"invited_by,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	AcceptedAt  *time.Time `json:"accepted_at,omitempty"`
+}
+
 // SourceType identifies the kind of upstream system an integration wraps.
 // Today only REST (via OpenAPI/Swagger) is implemented, but the runtime is
 // designed so that additional source types can be added without refactoring.

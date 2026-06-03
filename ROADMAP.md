@@ -26,10 +26,10 @@ interface — every source type translates its native description into the same
 - [x] SSRF guard for server-side fetches
 - [x] Audit log + UI
 - [x] Resource deletion (integrations, tools) & endpoint enable/disable
+- [x] Team management & RBAC (invites, roles, owner/admin/member)
 - [ ] Per-tool rate limiting & response transformation / field filtering
 - [ ] Pagination helpers for list endpoints
 - [ ] Webhook → MCP (expose webhooks as callable tools + event streams)
-- [ ] Team management & RBAC (invites, roles)
 
 ## Later
 

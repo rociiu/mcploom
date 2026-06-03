@@ -83,6 +83,21 @@ export interface AnalyticsSummary {
   total_requests: number; success_rate: number; avg_latency_ms: number; error_count: number;
 }
 export interface ToolUsage { tool_name: string; requests: number; success_rate: number; }
+export type Role = "owner" | "admin" | "member";
+export interface Member {
+  user_id: string;
+  email: string;
+  name: string;
+  role: Role;
+  joined_at: string;
+}
+export interface Invitation {
+  id: string;
+  email: string;
+  role: Role;
+  created_at: string;
+  expires_at: string;
+}
 export interface EndpointKey {
   id: string;
   name: string;
@@ -132,6 +147,27 @@ export const workspaceApi = {
     ),
   revokeKey: (ws: string, keyID: string) =>
     api.del<void>(`/api/v1/workspaces/${ws}/endpoint/keys/${keyID}`),
+  remove: (ws: string) => api.del<void>(`/api/v1/workspaces/${ws}`),
+};
+
+export const teamApi = {
+  members: (ws: string) =>
+    api.get<{ members: Member[] }>(`/api/v1/workspaces/${ws}/members`),
+  updateRole: (ws: string, userID: string, role: Role) =>
+    api.patch<{ role: Role }>(`/api/v1/workspaces/${ws}/members/${userID}`, { role }),
+  removeMember: (ws: string, userID: string) =>
+    api.del<void>(`/api/v1/workspaces/${ws}/members/${userID}`),
+  invitations: (ws: string) =>
+    api.get<{ invitations: Invitation[] }>(`/api/v1/workspaces/${ws}/invitations`),
+  invite: (ws: string, email: string, role: Role) =>
+    api.post<{ invitation: Invitation; token: string; accept_url: string }>(
+      `/api/v1/workspaces/${ws}/invitations`,
+      { email, role },
+    ),
+  revokeInvitation: (ws: string, id: string) =>
+    api.del<void>(`/api/v1/workspaces/${ws}/invitations/${id}`),
+  accept: (token: string) =>
+    api.post<{ workspace: Workspace }>("/api/v1/invitations/accept", { token }),
 };
 
 const w = (ws: string) => `/api/v1/workspaces/${ws}`;

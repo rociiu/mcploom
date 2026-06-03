@@ -9,6 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/mcploom/mcploom/internal/store"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -85,9 +87,13 @@ func currentUser(c *gin.Context) uuid.UUID {
 	return id
 }
 
+// ctxRole is the gin context key for the authenticated member's role.
+const ctxRole = "conduit_role"
+
 // requireWorkspace is middleware that enforces multi-tenant boundaries: it
-// parses :workspaceID and verifies the authenticated user is a member. This is
-// the single chokepoint that prevents cross-tenant access for the dashboard API.
+// parses :workspaceID, verifies the authenticated user is a member, and records
+// their role. This is the single chokepoint that prevents cross-tenant access
+// for the dashboard API.
 func (s *Server) requireWorkspace() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		wsID, err := uuid.Parse(c.Param("workspaceID"))
@@ -95,17 +101,18 @@ func (s *Server) requireWorkspace() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid workspace id"})
 			return
 		}
-		member, err := s.store.IsMember(c.Request.Context(), wsID, currentUser(c))
+		role, err := s.store.GetMemberRole(c.Request.Context(), wsID, currentUser(c))
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				// 404, not 403: don't reveal that the workspace exists.
+				c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
+				return
+			}
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		if !member {
-			// 404, not 403: don't reveal that the workspace exists.
-			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
-			return
-		}
 		c.Set(ctxWorkspaceID, wsID)
+		c.Set(ctxRole, role)
 		c.Next()
 	}
 }
@@ -115,4 +122,21 @@ func currentWorkspace(c *gin.Context) uuid.UUID {
 	v, _ := c.Get(ctxWorkspaceID)
 	id, _ := v.(uuid.UUID)
 	return id
+}
+
+// currentRole returns the authenticated member's role set by requireWorkspace.
+func currentRole(c *gin.Context) domain.Role {
+	v, _ := c.Get(ctxRole)
+	r, _ := v.(domain.Role)
+	return r
+}
+
+// ensureRole writes a 403 and returns false if the caller's role is below min.
+func ensureRole(c *gin.Context, min domain.Role) bool {
+	if !currentRole(c).AtLeast(min) {
+		c.AbortWithStatusJSON(http.StatusForbidden,
+			gin.H{"error": "insufficient permissions: requires " + string(min) + " role or higher"})
+		return false
+	}
+	return true
 }
