@@ -43,9 +43,24 @@ async function request<T>(
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};
   if (!res.ok) {
+    // A 401 on a request we authenticated means the session expired: clear it
+    // and bounce to login (preserving the return path). 401s without a token —
+    // e.g. a failed login attempt — fall through to the thrown error instead.
+    if (res.status === 401 && token) {
+      handleSessionExpired();
+    }
     throw new ApiError(res.status, data?.error ?? res.statusText);
   }
   return data as T;
+}
+
+function handleSessionExpired() {
+  setToken(null);
+  if (typeof window === "undefined") return;
+  const path = window.location.pathname;
+  if (path.startsWith("/login") || path.startsWith("/register")) return;
+  const next = path + window.location.search;
+  window.location.href = `/login?next=${encodeURIComponent(next)}`;
 }
 
 export const api = {

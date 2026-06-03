@@ -170,18 +170,19 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
   **✅ DONE:** added `.dockerignore` — build context dropped from ~505 MB to ~1 MB.
 
 ### P1 — robustness & ops
-- **F3 · `internal/store` has no unit tests** (only exercised via the server
-  integration suite); `config`, `domain`, `connector` are untested. Add
-  table-driven tests for the pure ones (`config.Load` defaults/required errors,
-  `domain.Role.Rank/AtLeast`, `connector.Registry`) and store-focused
-  integration tests for tricky queries.
-- **F4 · CI has no linting.** Add `golangci-lint` (Go) and `next lint` (web) jobs.
-- **F5 · Frontend has no global 401 handling.** An expired JWT yields `ApiError`
-  401 on queries but doesn't redirect to `/login`. Add an interceptor in
-  `lib/api.ts` that clears the token and bounces to login on 401.
-- **F6 · docker-compose `api` omits newer env vars** (SSRF, rate-limit,
-  `MCPLOOM_MCP_REQUIRE_AUTH`, `OTEL_EXPORTER_OTLP_ENDPOINT`). They use defaults,
-  but operator-set values in `.env` won't reach the container. Add passthroughs.
+- **F3 · ✅ DONE (pure pkgs) — unit tests.** Added table-driven tests for
+  `config.Load` (defaults / required errors / env overrides), `domain.Role`
+  (rank/AtLeast) + `EndpointKey.Active`, and `connector.Registry`. `internal/store`
+  remains covered via the integration suite (store-specific unit tests still a
+  nice-to-have but lower value given the e2e coverage).
+- **F4 · ✅ DONE (Go) — CI lint.** Added `staticcheck` to the backend CI job
+  (verified clean locally). Web ESLint deferred (the build already type-checks;
+  flagged as follow-up to avoid a blind eslint setup).
+- **F5 · ✅ DONE — global 401 handling.** `lib/api.ts` clears the token and
+  redirects to `/login?next=…` on a 401 to an *authenticated* request (login/
+  register failures fall through to the thrown error).
+- **F6 · ✅ DONE — docker-compose env passthroughs** for rate-limit, SSRF,
+  `MCPLOOM_MCP_REQUIRE_AUTH`, and `OTEL_EXPORTER_OTLP_ENDPOINT` (with defaults).
 - **F7 · Liveness vs readiness.** Single `/healthz` pings the DB. Add a cheap
   `/livez` (process up) and keep DB checks for readiness, for k8s probes.
 
@@ -194,10 +195,10 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
   metric into `mcp.Runtime` (it already records to the DB) for true usage.
 - **F10 · Frontend lists don't paginate.** Backend supports `limit`/`offset`
   (E1); the UI renders only the first page. Add load-more once tenants grow.
-- **F11 · Missing `SECURITY.md` and `CHANGELOG.md`** (security-model references a
-  reporting address; GitHub surfaces `SECURITY.md`).
-- **F12 · README quickstart has a leftover placeholder line** (`docker run …
-  'cd /tmp && true'`) — remove/clean it.
+- **F11 · ✅ DONE** — added `SECURITY.md` (reporting policy) and `CHANGELOG.md`
+  (Keep a Changelog format).
+- **F12 · ✅ DONE** — README quickstart now shows three real key-generation
+  options (`make gen-key` / `openssl` / Docker `urandom`); placeholder removed.
 
 ### P3 — future features (roadmap)
 - Per-tool rate limiting & response transformation/field filtering; Webhook →

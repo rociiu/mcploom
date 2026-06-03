@@ -43,9 +43,12 @@ git clone https://github.com/mcploom/mcploom.git
 cd mcploom
 cp .env.example .env
 
-# Generate a master encryption key and put it in .env as MCPLOOM_MASTER_KEY:
-docker run --rm golang:1.25-alpine sh -c 'cd /tmp && true'  # (or use `make gen-key` with Go installed)
-make gen-key   # if you have Go locally
+# Generate a 32-byte master encryption key and set it in .env as
+# MCPLOOM_MASTER_KEY (any of these works):
+make gen-key                                              # if Go is installed
+openssl rand -base64 32                                   # or with OpenSSL
+docker run --rm golang:1.25-alpine sh -c \
+  'head -c32 /dev/urandom | base64'                       # or via Docker only
 
 docker compose up --build
 ```
