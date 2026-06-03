@@ -81,18 +81,17 @@ func run() error {
 
 	srv := server.New(cfg, st, runtime, executor, parsers)
 
-	// Graceful shutdown on SIGINT/SIGTERM.
-	go func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
-		slog.Info("shutdown signal received")
-		os.Exit(0)
-	}()
+	// Cancel the run context on SIGINT/SIGTERM so the server drains gracefully.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
 	slog.Info("mcploom api listening",
 		"addr", cfg.HTTPAddr,
 		"public_base_url", cfg.PublicBaseURL,
 		"env", cfg.Env)
-	return srv.Run()
+	if err := srv.Run(ctx); err != nil {
+		return err
+	}
+	slog.Info("server stopped cleanly")
+	return nil
 }

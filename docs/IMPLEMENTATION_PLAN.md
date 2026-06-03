@@ -43,7 +43,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ## Milestone B — Production hardening
 
-### B1. Graceful shutdown · **S**
+### B1. Graceful shutdown · **S** · ✅ DONE
 - `Server.Run` should own an `*http.Server`; on SIGINT/SIGTERM call
   `srv.Shutdown(ctx)` with a timeout, then `store.Close()`. Replace the
   `os.Exit(0)` in `apps/api/main.go`.
@@ -66,7 +66,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - **Acceptance:** fetching `http://169.254.169.254/...` is rejected; test covers
   the IP classifier.
 
-### B4. CI · **S**
+### B4. CI · **S** · ✅ DONE
 - `.github/workflows/ci.yml`: `gofmt -l` check, `go vet`, `go test` with a
   Postgres service (`MCPLOOM_TEST_DATABASE_URL`), and `apps/web` typecheck +
   build. Cache Go and npm.
@@ -119,10 +119,11 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ## Recommended next sprint
 
-**A1 + A2 + A3 + B1 + B4.** This finishes the original spec (audit logging,
-lifecycle, publish control), makes shutdown safe, and adds CI to lock in quality
-— a clean, shippable `0.1.1`. Tackle B2/B3 (rate limit + SSRF) and C1 (MCP
-endpoint auth) next as the `0.2.0` security release.
+**A1 + A2 + A3 + B1 + B4 — ✅ SHIPPED (`0.1.1`).** Finished the original spec
+(audit logging, lifecycle, publish control), made shutdown safe, and added CI.
+
+**Next up — `0.2.0` security release:** B2 (rate limiting), B3 (SSRF guard), and
+C1 (per-endpoint MCP authentication).
 
 ## Testing expectations for each item
 - Backend logic → table-driven unit tests; anything touching HTTP/store/runtime →

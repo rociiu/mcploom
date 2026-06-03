@@ -5,6 +5,9 @@
 package server
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -46,14 +49,31 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 // Handler returns the underlying http.Handler (useful for tests).
 func (s *Server) Handler() http.Handler { return s.engine }
 
-// Run starts the HTTP server and blocks.
-func (s *Server) Run() error {
+// Run starts the HTTP server and blocks until ctx is cancelled (e.g. on
+// SIGINT/SIGTERM), then drains in-flight requests with a bounded grace period
+// before returning. It returns nil on a clean shutdown.
+func (s *Server) Run(ctx context.Context) error {
 	srv := &http.Server{
 		Addr:              s.cfg.HTTPAddr,
 		Handler:           s.engine,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	return srv.ListenAndServe()
+
+	// Trigger a graceful shutdown when the context is cancelled.
+	shutdownErr := make(chan error, 1)
+	go func() {
+		<-ctx.Done()
+		slog.Info("draining connections before shutdown")
+		grace, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		shutdownErr <- srv.Shutdown(grace)
+	}()
+
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	// ListenAndServe returned ErrServerClosed: wait for Shutdown to finish.
+	return <-shutdownErr
 }
 
 func (s *Server) routes() {
