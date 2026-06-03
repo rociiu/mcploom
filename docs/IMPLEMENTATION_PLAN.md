@@ -145,3 +145,60 @@ highest-signal roadmap item), or E1 (pagination on list endpoints).
 - Preserve the invariants in `AGENTS.md`: workspace scoping, secrets never
   leaving the server, and `runtime.Invalidate` after any tool/auth/integration/
   endpoint mutation. Keep `TestCrossTenantIsolation` and `TestEndToEndFlow` green.
+
+---
+
+## Post-audit backlog (2026-06-04)
+
+All plan items A–E are complete. A project + docs audit surfaced the following,
+prioritized. Nothing here is a regression; these are gaps/hardening.
+
+### P0 — correctness & build
+- **F1 · OAuth2 token cache is defeated.** `store.ResolveExecution` calls
+  `auth.Build` on *every* invocation (per MCP call and per run-tool), so the
+  `OAuth2ClientCredentials` provider — and its token cache — is recreated each
+  time, fetching a fresh token from the IdP on every upstream request (latency +
+  risk of IdP rate-limiting) and re-decrypting secrets each call. Fix: cache
+  built providers keyed by integration id + auth-profile `updated_at` (add the
+  column to the read), invalidated on auth change, or use a shared token cache.
+- **F2 · No `.dockerignore`.** `Dockerfile.api` does `COPY . .`, so the Go build
+  context includes `apps/web/node_modules`, `.next`, and `.git` (hundreds of MB;
+  slow/fragile builds). Add a `.dockerignore`.
+
+### P1 — robustness & ops
+- **F3 · `internal/store` has no unit tests** (only exercised via the server
+  integration suite); `config`, `domain`, `connector` are untested. Add
+  table-driven tests for the pure ones (`config.Load` defaults/required errors,
+  `domain.Role.Rank/AtLeast`, `connector.Registry`) and store-focused
+  integration tests for tricky queries.
+- **F4 · CI has no linting.** Add `golangci-lint` (Go) and `next lint` (web) jobs.
+- **F5 · Frontend has no global 401 handling.** An expired JWT yields `ApiError`
+  401 on queries but doesn't redirect to `/login`. Add an interceptor in
+  `lib/api.ts` that clears the token and bounces to login on 401.
+- **F6 · docker-compose `api` omits newer env vars** (SSRF, rate-limit,
+  `MCPLOOM_MCP_REQUIRE_AUTH`, `OTEL_EXPORTER_OTLP_ENDPOINT`). They use defaults,
+  but operator-set values in `.env` won't reach the container. Add passthroughs.
+- **F7 · Liveness vs readiness.** Single `/healthz` pings the DB. Add a cheap
+  `/livez` (process up) and keep DB checks for readiness, for k8s probes.
+
+### P2 — product polish & docs
+- **F8 · Analytics timeseries is unused.** `analyticsApi.timeseries` exists but no
+  chart renders it on the dashboard — render a simple requests/day chart or
+  remove the dead client method.
+- **F9 · Agent (MCP) tool calls aren't counted in the Prometheus tool counter.**
+  Only dashboard run-tool increments `mcploom_tool_invocations_total`; thread the
+  metric into `mcp.Runtime` (it already records to the DB) for true usage.
+- **F10 · Frontend lists don't paginate.** Backend supports `limit`/`offset`
+  (E1); the UI renders only the first page. Add load-more once tenants grow.
+- **F11 · Missing `SECURITY.md` and `CHANGELOG.md`** (security-model references a
+  reporting address; GitHub surfaces `SECURITY.md`).
+- **F12 · README quickstart has a leftover placeholder line** (`docker run …
+  'cd /tmp && true'`) — remove/clean it.
+
+### P3 — future features (roadmap)
+- Per-tool rate limiting & response transformation/field filtering; Webhook →
+  MCP; gRPC/SOAP connectors; master-key rotation tooling; managed-edition
+  billing/SSO.
+
+**Suggested next sprint:** F1 + F2 (correctness/build), then F4 + F5 + F6
+(CI lint, 401 handling, compose env), then F11 + F12 (quick polish).
