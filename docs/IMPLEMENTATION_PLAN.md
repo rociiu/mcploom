@@ -96,9 +96,9 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
   header/footer; `/docs` is a hub linking to the repo docs).
 - **D2 · M** — Tests: Vitest + React Testing Library for `lib/api.ts` and key
   components; a Playwright smoke test of the login→import→run flow (optional).
-- **D3 · M** — UX: toasts for mutations, consistent loading/empty/error states,
-  optimistic tool toggle, responsive mobile sidebar, schema-driven argument forms
-  in the Playground (render inputs from `input_schema` instead of raw JSON).
+- **D3 · M** — UX: schema-driven argument forms in the Playground ✅ (Form/Raw
+  JSON toggle, typed inputs from `input_schema`). Still pending: toasts for
+  mutations, optimistic tool toggle, responsive mobile sidebar.
 
 ---
 
