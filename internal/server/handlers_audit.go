@@ -22,6 +22,7 @@ const (
 	auditAuthConfigured     = "integration.auth_configured"
 	auditToolUpdated        = "tool.updated"
 	auditToolDeleted        = "tool.deleted"
+	auditEndpointUpdated    = "endpoint.updated"
 )
 
 // audit writes an audit entry best-effort. It never blocks or fails the caller;

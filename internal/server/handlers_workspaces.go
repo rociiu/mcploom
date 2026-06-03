@@ -61,6 +61,29 @@ func (s *Server) handleGetEndpoint(c *gin.Context) {
 	})
 }
 
+type updateEndpointRequest struct {
+	Enabled *bool `json:"enabled"`
+}
+
+// handleUpdateEndpoint enables or disables a workspace's MCP endpoint. When
+// disabled, the public /mcp/{slug} handler rejects requests with 403; it reads
+// the enabled flag from the database on every request, so the change takes
+// effect immediately without touching the runtime's per-workspace cache.
+func (s *Server) handleUpdateEndpoint(c *gin.Context) {
+	var req updateEndpointRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil {
+		badRequest(c, "request body must include a boolean 'enabled'")
+		return
+	}
+	endpoint, err := s.store.SetEndpointEnabled(c.Request.Context(), currentWorkspace(c), *req.Enabled)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	s.auditCtx(c, auditEndpointUpdated, endpoint.PublicID, gin.H{"enabled": endpoint.Enabled})
+	c.JSON(http.StatusOK, gin.H{"endpoint": endpoint})
+}
+
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 
 // slugify converts a display name into a URL-safe slug.

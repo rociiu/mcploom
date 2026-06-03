@@ -91,6 +91,7 @@ func (s *Server) routes() {
 	ws.Use(s.requireWorkspace())
 	{
 		ws.GET("/endpoint", s.handleGetEndpoint)
+		ws.PATCH("/endpoint", s.handleUpdateEndpoint)
 
 		ws.GET("/integrations", s.handleListIntegrations)
 		ws.POST("/integrations", s.handleCreateIntegration)

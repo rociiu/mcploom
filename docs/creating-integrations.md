@@ -79,6 +79,15 @@ Fetch the exact URL with:
 GET /api/v1/workspaces/{workspaceID}/endpoint
 ```
 
+You can take the endpoint offline at any time (Settings → MCP endpoint, or the
+API below) without deleting your tools — while disabled, agent requests to
+`/mcp/{slug}` are rejected with `403`:
+
+```http
+PATCH /api/v1/workspaces/{workspaceID}/endpoint
+{ "enabled": false }
+```
+
 ## Managing tools
 
 - `GET    .../tools` — list
@@ -108,7 +117,8 @@ set (in a single transaction), so iterating on a spec is safe.
 
 Every mutation above is recorded in the workspace audit log
 (`integration.created`, `integration.spec_imported`, `integration.auth_configured`,
-`integration.deleted`, `tool.updated`, `tool.deleted`, `workspace.created`):
+`integration.deleted`, `tool.updated`, `tool.deleted`, `endpoint.updated`,
+`workspace.created`):
 
 ```http
 GET /api/v1/workspaces/{workspaceID}/audit-logs?limit=50&offset=0

@@ -216,3 +216,22 @@ func (s *Store) EndpointForWorkspace(ctx context.Context, workspaceID uuid.UUID)
 	}
 	return e, nil
 }
+
+// SetEndpointEnabled toggles a workspace's MCP endpoint on or off and returns
+// the updated endpoint. Returns ErrNotFound if the workspace has no endpoint.
+func (s *Store) SetEndpointEnabled(ctx context.Context, workspaceID uuid.UUID, enabled bool) (domain.MCPEndpoint, error) {
+	var e domain.MCPEndpoint
+	err := s.pool.QueryRow(ctx,
+		`UPDATE mcp_endpoints SET enabled = $2
+		 WHERE workspace_id = $1
+		 RETURNING id, workspace_id, public_id, enabled, created_at`,
+		workspaceID, enabled).
+		Scan(&e.ID, &e.WorkspaceID, &e.PublicID, &e.Enabled, &e.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.MCPEndpoint{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.MCPEndpoint{}, fmt.Errorf("store: set endpoint enabled: %w", err)
+	}
+	return e, nil
+}

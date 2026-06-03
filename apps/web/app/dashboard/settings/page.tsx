@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { auditApi, workspaceApi, type AuditLog } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -9,11 +9,16 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from
 export default function SettingsPage() {
   const { activeWorkspace, user } = useSession();
   const ws = activeWorkspace?.id;
+  const qc = useQueryClient();
 
   const endpoint = useQuery({
     queryKey: ["endpoint", ws],
     queryFn: () => workspaceApi.endpoint(ws!),
     enabled: !!ws,
+  });
+  const toggleEndpoint = useMutation({
+    mutationFn: (enabled: boolean) => workspaceApi.setEndpointEnabled(ws!, enabled),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["endpoint", ws] }),
   });
   const activity = useQuery({
     queryKey: ["audit-logs", ws],
@@ -49,9 +54,29 @@ export default function SettingsPage() {
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
-              <Badge tone={endpoint.data?.endpoint.enabled ? "success" : "danger"}>
-                {endpoint.data?.endpoint.enabled ? "Enabled" : "Disabled"}
-              </Badge>
+              <div className="flex items-center justify-between">
+                <Badge tone={endpoint.data?.endpoint.enabled ? "success" : "danger"}>
+                  {endpoint.data?.endpoint.enabled ? "Enabled" : "Disabled"}
+                </Badge>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={toggleEndpoint.isPending}
+                  onClick={() => toggleEndpoint.mutate(!endpoint.data?.endpoint.enabled)}
+                >
+                  {toggleEndpoint.isPending ? (
+                    <Spinner />
+                  ) : endpoint.data?.endpoint.enabled ? (
+                    "Disable endpoint"
+                  ) : (
+                    "Enable endpoint"
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-[var(--color-muted-fg)]">
+                Disabling stops the endpoint from serving any agent requests (HTTP 403) without
+                deleting your tools.
+              </p>
             </div>
           )}
         </CardContent>

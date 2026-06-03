@@ -110,6 +110,11 @@ export const workspaceApi = {
     api.get<{ url: string; endpoint: { enabled: boolean; public_id: string } }>(
       `/api/v1/workspaces/${ws}/endpoint`,
     ),
+  setEndpointEnabled: (ws: string, enabled: boolean) =>
+    api.patch<{ endpoint: { enabled: boolean; public_id: string } }>(
+      `/api/v1/workspaces/${ws}/endpoint`,
+      { enabled },
+    ),
 };
 
 const w = (ws: string) => `/api/v1/workspaces/${ws}`;

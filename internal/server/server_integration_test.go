@@ -273,6 +273,53 @@ func TestDeleteIntegrationCascadesAndScopes(t *testing.T) {
 	}
 }
 
+func TestEndpointEnableDisable(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+	base := ts.URL
+
+	c := &apiClient{t: t, base: base}
+	c.token = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "toggle@test.io", "name": "t", "password": "supersecret",
+	})["token"].(string)
+	ws := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Toggle WS"})["workspace"].(map[string]any)
+	wsID := ws["id"].(string)
+	slug := ws["slug"].(string)
+
+	mcpList := func() int {
+		req, _ := http.NewRequest("POST", base+"/mcp/"+slug,
+			bytes.NewReader([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("mcp list: %v", err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	// Enabled by default.
+	if got := mcpList(); got != http.StatusOK {
+		t.Fatalf("enabled endpoint: expected 200, got %d", got)
+	}
+
+	// Disable -> 403.
+	dis := c.do("PATCH", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID), map[string]any{"enabled": false})
+	if dis["endpoint"].(map[string]any)["enabled"].(bool) {
+		t.Fatal("expected endpoint.enabled=false after disable")
+	}
+	if got := mcpList(); got != http.StatusForbidden {
+		t.Fatalf("disabled endpoint: expected 403, got %d", got)
+	}
+
+	// Re-enable -> 200 again.
+	c.do("PATCH", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID), map[string]any{"enabled": true})
+	if got := mcpList(); got != http.StatusOK {
+		t.Fatalf("re-enabled endpoint: expected 200, got %d", got)
+	}
+}
+
 func TestCrossTenantIsolation(t *testing.T) {
 	ts, cleanup := setupServer(t)
 	defer cleanup()

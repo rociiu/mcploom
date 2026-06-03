@@ -32,7 +32,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - **Acceptance:** deleting an integration removes its tools; a cross-tenant
   delete returns 404; new integration test covers it.
 
-### A3. MCP endpoint enable/disable — completes "Publish" · **S**
+### A3. MCP endpoint enable/disable — completes "Publish" · **S** · ✅ DONE
 - `store`: `SetEndpointEnabled(ctx, workspaceID, bool)`.
 - `PATCH .../endpoint { "enabled": false }`; `runtime.Invalidate` on change.
 - Wire the Settings toggle (currently display-only).
