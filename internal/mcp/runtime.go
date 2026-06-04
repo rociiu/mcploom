@@ -37,7 +37,7 @@ type ToolSource interface {
 
 // ToolMetrics records process-level tool invocation counters.
 type ToolMetrics interface {
-	RecordToolInvocation(success bool)
+	RecordToolInvocation(success bool, source string)
 }
 
 // Runtime is the multi-tenant MCP server. A single Runtime serves every
@@ -169,6 +169,11 @@ type contextKey string
 
 const keyIDContextKey contextKey = "keyID"
 
+// WithKeyID returns a child context with the endpoint key ID stored.
+func WithKeyID(ctx context.Context, keyID uuid.UUID) context.Context {
+	return context.WithValue(ctx, keyIDContextKey, keyID)
+}
+
 // getKeyID extracts the endpoint key ID from context, or nil if not set.
 func getKeyID(ctx context.Context) uuid.UUID {
 	if v := ctx.Value(keyIDContextKey); v != nil {
@@ -201,10 +206,10 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool, outputSch
 
 		inv := domain.ToolInvocation{
 			WorkspaceID: workspaceID,
-			KeyID:        getKeyID(ctx),
-			ToolID:       tool.ID,
-			ToolName:     tool.Name,
-			CreatedAt:    time.Now().UTC(),
+			KeyID:       getKeyID(ctx),
+			ToolID:      tool.ID,
+			ToolName:    tool.Name,
+			CreatedAt:   time.Now().UTC(),
 		}
 		if err != nil {
 			inv.Success = false
@@ -244,7 +249,7 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool, outputSch
 
 func (rt *Runtime) recordToolMetric(success bool) {
 	if rt.metrics != nil {
-		rt.metrics.RecordToolInvocation(success)
+		rt.metrics.RecordToolInvocation(success, "mcp")
 	}
 }
 

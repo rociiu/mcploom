@@ -37,8 +37,8 @@ func NewMetrics() *Metrics {
 		}, []string{"method", "route"}),
 		toolCalls: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: "mcploom", Subsystem: "tool", Name: "invocations_total",
-			Help: "Tool invocations by outcome.",
-		}, []string{"outcome"}),
+			Help: "Tool invocations by outcome and source.",
+		}, []string{"outcome", "source"}),
 	}
 	reg.MustRegister(m.httpRequests, m.httpDuration, m.toolCalls,
 		collectors.NewGoCollector(),
@@ -66,12 +66,12 @@ func (m *Metrics) Middleware() gin.HandlerFunc {
 }
 
 // RecordToolInvocation increments the tool-invocation counter.
-func (m *Metrics) RecordToolInvocation(success bool) {
+func (m *Metrics) RecordToolInvocation(success bool, source string) {
 	outcome := "error"
 	if success {
 		outcome = "success"
 	}
-	m.toolCalls.WithLabelValues(outcome).Inc()
+	m.toolCalls.WithLabelValues(outcome, source).Inc()
 }
 
 // Handler serves the Prometheus exposition format.

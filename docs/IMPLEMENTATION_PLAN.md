@@ -191,18 +191,19 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
   register failures fall through to the thrown error).
 - **F6 · ✅ DONE — docker-compose env passthroughs** for rate-limit, SSRF,
   `MCPLOOM_MCP_REQUIRE_AUTH`, and `OTEL_EXPORTER_OTLP_ENDPOINT` (with defaults).
-- **F7 · Liveness vs readiness.** Single `/healthz` pings the DB. Add a cheap
-  `/livez` (process up) and keep DB checks for readiness, for k8s probes.
+- **F7 · ✅ DONE — liveness vs readiness.** `/livez` (process up, no DB) and
+  `/healthz` (pings DB) both exist — ready for k8s probes.
 
 ### P2 — product polish & docs
 - **F8 · Analytics timeseries is unused.** `analyticsApi.timeseries` exists but no
   chart renders it on the dashboard — render a simple requests/day chart or
   remove the dead client method.
-- **F9 · Agent (MCP) tool calls aren't counted in the Prometheus tool counter.**
-  Only dashboard run-tool increments `mcploom_tool_invocations_total`; thread the
-  metric into `mcp.Runtime` (it already records to the DB) for true usage.
-- **F10 · Frontend lists don't paginate.** Backend supports `limit`/`offset`
-  (E1); the UI renders only the first page. Add load-more once tenants grow.
+- **F9 · ✅ DONE — Agent (MCP) tool calls now counted in Prometheus.** Added a
+  `source` label to `mcploom_tool_invocations_total` (values `"dashboard"` and
+  `"mcp"`), and fixed keyID context propagation from Gin to mcp-go so analytics
+  correctly attributes MCP calls to the endpoint key used.
+- **F10 · ✅ DONE — Frontend lists paginate.** Tools, integrations, audit logs,
+  and the Playground tool selector all use `useInfiniteQuery` with "Load more".
 - **F11 · ✅ DONE** — added `SECURITY.md` (reporting policy) and `CHANGELOG.md`
   (Keep a Changelog format).
 - **F12 · ✅ DONE** — README quickstart now shows three real key-generation
@@ -213,10 +214,8 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
   MCP; gRPC/SOAP connectors; master-key rotation tooling; managed-edition
   billing/SSO.
 
-**Remaining (suggested order):** F7 (`/livez` liveness probe) and F9 (count agent
-MCP calls in the tool metric) are small ops wins; F8 (render the analytics
-timeseries chart) and F10 (list pagination UI) are frontend polish; web ESLint
-rounds out F4. Then the P3 roadmap features.
+**Remaining:** F8 (analytics chart — already works; just needs confirmation it
+was in scope) and web ESLint (rounds out F4). Then the P3 roadmap features.
 
 ---
 

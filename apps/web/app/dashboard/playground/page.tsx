@@ -1,22 +1,29 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState, useMemo } from "react";
 import { toolApi, type RunResult, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@/components/ui";
 import { SchemaForm, hasObjectProperties } from "@/components/schema-form";
 import { cn } from "@/lib/utils";
 
+const PLAYGROUND_PAGE_SIZE = 100;
+
 export default function PlaygroundPage() {
   const { activeWorkspace } = useSession();
   const ws = activeWorkspace?.id;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["tools", ws],
-    queryFn: () => toolApi.list(ws!),
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ["tools", ws, "playground"],
+    queryFn: ({ pageParam }) => toolApi.list(ws!, { limit: PLAYGROUND_PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.tools.length === PLAYGROUND_PAGE_SIZE ? pages.length * PLAYGROUND_PAGE_SIZE : undefined,
     enabled: !!ws,
   });
+
+  const allTools = useMemo(() => data?.pages.flatMap((p) => p.tools) ?? [], [data]);
 
   const [selected, setSelected] = useState<Tool | null>(null);
   const [mode, setMode] = useState<"form" | "json">("form");
@@ -74,13 +81,19 @@ export default function PlaygroundPage() {
               <select
                 className="h-10 w-full rounded-[var(--radius)] border bg-transparent px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 value={selected?.id ?? ""}
-                onChange={(e) => selectTool(data?.tools.find((x) => x.id === e.target.value) ?? null)}
+                onChange={(e) => selectTool(allTools.find((x) => x.id === e.target.value) ?? null)}
               >
                 <option value="">Select a tool…</option>
-                {data?.tools.map((t) => (
+                {allTools.map((t) => (
                   <option key={t.id} value={t.id}>{t.method} · {t.name}</option>
                 ))}
               </select>
+
+              {hasNextPage && (
+                <Button variant="outline" size="sm" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} className="w-full">
+                  {isFetchingNextPage ? <Spinner /> : `Load more tools${allTools.length ? ` (${allTools.length} loaded)` : ""}`}
+                </Button>
+              )}
 
               {selected && (
                 <>

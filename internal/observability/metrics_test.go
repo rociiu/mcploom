@@ -23,8 +23,8 @@ func TestMetricsMiddlewareAndHandler(t *testing.T) {
 		req, _ := http.NewRequest("GET", "/ping", nil)
 		r.ServeHTTP(rec, req)
 	}
-	m.RecordToolInvocation(true)
-	m.RecordToolInvocation(false)
+	m.RecordToolInvocation(true, "dashboard")
+	m.RecordToolInvocation(false, "mcp")
 
 	rec := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/metrics", nil)
@@ -36,8 +36,8 @@ func TestMetricsMiddlewareAndHandler(t *testing.T) {
 	}
 	for _, want := range []string{
 		`mcploom_http_requests_total{method="GET",route="/ping",status="200"} 3`,
-		`mcploom_tool_invocations_total{outcome="success"} 1`,
-		`mcploom_tool_invocations_total{outcome="error"} 1`,
+		`mcploom_tool_invocations_total{outcome="success",source="dashboard"} 1`,
+		`mcploom_tool_invocations_total{outcome="error",source="mcp"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics output missing %q", want)

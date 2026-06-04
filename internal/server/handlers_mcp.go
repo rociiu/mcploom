@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/store"
 )
 
@@ -45,7 +46,7 @@ func (s *Server) handleMCP(c *gin.Context) {
 	if ok, keyID := s.authorizeMCP(c, ws.ID); !ok {
 		return
 	} else if keyID != uuid.Nil {
-		c.Set("keyID", keyID)
+		c.Request = c.Request.WithContext(mcp.WithKeyID(c.Request.Context(), keyID))
 	}
 
 	handler, err := s.runtime.HandlerFor(c.Request.Context(), ws.ID)
