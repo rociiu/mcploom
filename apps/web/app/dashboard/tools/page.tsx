@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { toolApi, type Tool } from "@/lib/api";
@@ -11,6 +11,7 @@ import { Badge, Button, Card, CardContent, Input, Spinner } from "@/components/u
 const methodTone: Record<string, "success" | "primary" | "danger" | "neutral"> = {
   GET: "success", POST: "primary", PUT: "primary", PATCH: "primary", DELETE: "danger",
 };
+const PAGE_SIZE = 50;
 
 export default function ToolsPage() {
   const { activeWorkspace } = useSession();
@@ -18,9 +19,12 @@ export default function ToolsPage() {
   const qc = useQueryClient();
   const toast = useToast();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["tools", ws],
-    queryFn: () => toolApi.list(ws!),
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ["tools", ws, "pages"],
+    queryFn: ({ pageParam }) => toolApi.list(ws!, { limit: PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.tools.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!ws,
   });
 
@@ -41,6 +45,7 @@ export default function ToolsPage() {
   });
 
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;
+  const tools = data?.pages.flatMap((page) => page.tools) ?? [];
 
   return (
     <div className="space-y-6">
@@ -51,9 +56,9 @@ export default function ToolsPage() {
         </p>
       </div>
 
-      {isLoading ? <Spinner /> : data?.tools.length ? (
+      {isLoading ? <Spinner /> : tools.length ? (
         <div className="space-y-2">
-          {data.tools.map((t) => (
+          {tools.map((t) => (
             <ToolRow
               key={t.id}
               tool={t}
@@ -65,6 +70,13 @@ export default function ToolsPage() {
               }}
             />
           ))}
+          {hasNextPage && (
+            <div className="flex justify-center pt-2">
+              <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+                {isFetchingNextPage ? <Spinner /> : "Load more"}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <Card><CardContent className="py-12 text-center text-sm text-[var(--color-muted-fg)]">

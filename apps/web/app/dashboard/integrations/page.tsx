@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Plug, Trash2 } from "lucide-react";
 import { integrationApi } from "@/lib/api";
@@ -8,14 +8,19 @@ import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, Spinner } from "@/components/ui";
 
+const PAGE_SIZE = 50;
+
 export default function IntegrationsPage() {
   const { activeWorkspace } = useSession();
   const ws = activeWorkspace?.id;
   const qc = useQueryClient();
   const toast = useToast();
-  const { data, isLoading } = useQuery({
-    queryKey: ["integrations", ws],
-    queryFn: () => integrationApi.list(ws!),
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ["integrations", ws, "pages"],
+    queryFn: ({ pageParam }) => integrationApi.list(ws!, { limit: PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.integrations.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: !!ws,
   });
 
@@ -30,6 +35,8 @@ export default function IntegrationsPage() {
     onError: (e) => toast.error(errMessage(e, "Could not delete integration")),
   });
 
+  const integrations = data?.pages.flatMap((page) => page.integrations) ?? [];
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -42,9 +49,9 @@ export default function IntegrationsPage() {
 
       {isLoading ? (
         <Spinner />
-      ) : data?.integrations.length ? (
+      ) : integrations.length ? (
         <div className="space-y-3">
-          {data.integrations.map((i) => (
+          {integrations.map((i) => (
             <Card key={i.id}>
               <CardContent className="flex items-center justify-between py-4">
                 <div className="min-w-0">
@@ -70,6 +77,13 @@ export default function IntegrationsPage() {
               </CardContent>
             </Card>
           ))}
+          {hasNextPage && (
+            <div className="flex justify-center pt-2">
+              <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+                {isFetchingNextPage ? <Spinner /> : "Load more"}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <Card>

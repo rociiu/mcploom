@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Trash2 } from "lucide-react";
 import { auditApi, teamApi, workspaceApi, type AuditLog, type Role } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Spinner } from "@/components/ui";
+
+const ACTIVITY_PAGE_SIZE = 50;
 
 export default function SettingsPage() {
   const { activeWorkspace, user } = useSession();
@@ -28,13 +30,18 @@ export default function SettingsPage() {
     },
     onError: (e) => toast.error(errMessage(e, "Could not update endpoint")),
   });
-  const activity = useQuery({
-    queryKey: ["audit-logs", ws],
-    queryFn: () => auditApi.list(ws!),
+  const activity = useInfiniteQuery({
+    queryKey: ["audit-logs", ws, "pages"],
+    queryFn: ({ pageParam }) => auditApi.list(ws!, { limit: ACTIVITY_PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.audit_logs.length === ACTIVITY_PAGE_SIZE ? pages.length * ACTIVITY_PAGE_SIZE : undefined,
     enabled: !!ws,
   });
 
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;
+
+  const auditLogs = activity.data?.pages.flatMap((page) => page.audit_logs) ?? [];
 
   return (
     <div className="space-y-6">
@@ -107,20 +114,34 @@ export default function SettingsPage() {
         <CardContent>
           {activity.isLoading ? (
             <Spinner />
-          ) : activity.data?.audit_logs.length ? (
-            <ul className="divide-y text-sm">
-              {activity.data.audit_logs.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="flex items-center gap-2">
-                    <Badge tone="primary">{actionLabel(e.action)}</Badge>
-                    <span className="truncate text-[var(--color-muted-fg)]">{e.target}</span>
-                  </span>
-                  <time className="shrink-0 text-xs text-[var(--color-muted-fg)]">
-                    {new Date(e.created_at).toLocaleString()}
-                  </time>
-                </li>
-              ))}
-            </ul>
+          ) : auditLogs.length ? (
+            <div className="space-y-3">
+              <ul className="divide-y text-sm">
+                {auditLogs.map((e) => (
+                  <li key={e.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="flex items-center gap-2">
+                      <Badge tone="primary">{actionLabel(e.action)}</Badge>
+                      <span className="truncate text-[var(--color-muted-fg)]">{e.target}</span>
+                    </span>
+                    <time className="shrink-0 text-xs text-[var(--color-muted-fg)]">
+                      {new Date(e.created_at).toLocaleString()}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+              {activity.hasNextPage && (
+                <div className="flex justify-center">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => activity.fetchNextPage()}
+                    disabled={activity.isFetchingNextPage}
+                  >
+                    {activity.isFetchingNextPage ? <Spinner /> : "Load more"}
+                  </Button>
+                </div>
+              )}
+            </div>
           ) : (
             <p className="text-sm text-[var(--color-muted-fg)]">No activity yet.</p>
           )}
@@ -349,7 +370,7 @@ function EndpointKeys({ wsID }: { wsID: string }) {
 
         {freshToken && (
           <div className="space-y-2 rounded-[var(--radius)] border border-[var(--color-success)] bg-[var(--color-success)]/10 p-3">
-            <p className="text-xs font-medium">Copy this key now — it won't be shown again.</p>
+            <p className="text-xs font-medium">Copy this key now — it will not be shown again.</p>
             <div className="flex items-center gap-2">
               <code className="flex-1 truncate rounded bg-[var(--color-muted)] px-2 py-1 text-sm">{freshToken}</code>
               <Button variant="outline" size="icon" aria-label="Copy key"

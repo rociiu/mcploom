@@ -55,6 +55,11 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 		importClient = &http.Client{Timeout: 20 * time.Second}
 	}
 
+	metrics := observability.NewMetrics()
+	if runtime != nil {
+		runtime.SetMetrics(metrics)
+	}
+
 	s := &Server{
 		cfg:          cfg,
 		store:        st,
@@ -62,7 +67,7 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 		executor:     executor,
 		parsers:      parsers,
 		limiter:      limiter,
-		metrics:      observability.NewMetrics(),
+		metrics:      metrics,
 		importClient: importClient,
 		engine:       gin.New(),
 	}
@@ -114,6 +119,7 @@ func (s *Server) routes() {
 	// (see observability.InitTracing + OTEL_EXPORTER_OTLP_ENDPOINT).
 	s.engine.Use(otelgin.Middleware("mcploom"))
 
+	s.engine.GET("/livez", s.handleLive)
 	s.engine.GET("/healthz", s.handleHealth)
 	s.engine.GET("/metrics", gin.WrapH(s.metrics.Handler()))
 
@@ -208,6 +214,10 @@ func (s *Server) handleHealth(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unhealthy", "error": err.Error()})
 		return
 	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+func (s *Server) handleLive(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

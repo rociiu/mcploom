@@ -31,6 +31,11 @@ export default function OverviewPage() {
     queryFn: () => analyticsApi.topTools(ws!),
     enabled: !!ws,
   });
+  const timeseries = useQuery({
+    queryKey: ["analytics-timeseries", ws],
+    queryFn: () => analyticsApi.timeseries(ws!),
+    enabled: !!ws,
+  });
 
   if (!ws) return <EmptyWorkspace />;
 
@@ -78,6 +83,19 @@ export default function OverviewPage() {
       </div>
 
       <Card>
+        <CardHeader><CardTitle>Requests over time</CardTitle></CardHeader>
+        <CardContent>
+          {timeseries.isLoading ? (
+            <Spinner />
+          ) : timeseries.data?.timeseries.length ? (
+            <RequestsChart points={timeseries.data.timeseries} />
+          ) : (
+            <p className="text-sm text-[var(--color-muted-fg)]">No request history yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader><CardTitle>Most used tools</CardTitle></CardHeader>
         <CardContent>
           {top.data?.top_tools.length ? (
@@ -121,6 +139,53 @@ function Stat({ label, value }: { label: string; value: string }) {
         <p className="mt-1 text-2xl font-bold">{value}</p>
       </CardContent>
     </Card>
+  );
+}
+
+function RequestsChart({
+  points,
+}: {
+  points: { day: string; requests: number; errors: number }[];
+}) {
+  const width = 640;
+  const height = 180;
+  const pad = 24;
+  const max = Math.max(1, ...points.map((p) => Math.max(p.requests, p.errors)));
+  const step = (width - pad * 2) / Math.max(1, points.length);
+  const barWidth = Math.max(4, Math.min(18, step * 0.56));
+  const fmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+
+  return (
+    <div className="space-y-3">
+      <div className="h-48 w-full overflow-hidden rounded-[var(--radius)] border bg-[var(--color-muted)]/35 p-3">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Daily request volume" className="h-full w-full">
+          <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="currentColor" className="text-[var(--color-border)]" />
+          {points.map((p, i) => {
+            const x = pad + i * step + (step - barWidth) / 2;
+            const requestHeight = ((height - pad * 2) * p.requests) / max;
+            const errorHeight = ((height - pad * 2) * p.errors) / max;
+            const y = height - pad - requestHeight;
+            const errorY = height - pad - errorHeight;
+            return (
+              <g key={p.day}>
+                <rect x={x} y={y} width={barWidth} height={requestHeight} rx="2" className="fill-[var(--color-primary)]" />
+                {p.errors > 0 && (
+                  <rect x={x + barWidth * 0.18} y={errorY} width={barWidth * 0.64} height={errorHeight} rx="2" className="fill-[var(--color-danger)]" />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="flex items-center justify-between gap-3 text-xs text-[var(--color-muted-fg)]">
+        <span>{fmt.format(new Date(points[0].day))}</span>
+        <span className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[var(--color-primary)]" />Requests</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[var(--color-danger)]" />Errors</span>
+        </span>
+        <span>{fmt.format(new Date(points[points.length - 1].day))}</span>
+      </div>
+    </div>
   );
 }
 

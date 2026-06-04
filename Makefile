@@ -2,6 +2,7 @@
 .DEFAULT_GOAL := help
 
 DB_URL ?= postgres://mcploom:mcploom@localhost:5432/mcploom?sslmode=disable
+GO_PACKAGES = $(shell go list ./... | grep -v '/apps/web/node_modules/')
 
 .PHONY: help
 help: ## Show this help
@@ -22,15 +23,15 @@ run: ## Run the API server locally
 
 .PHONY: test
 test: ## Run unit tests
-	@go test ./...
+	@go test $(GO_PACKAGES)
 
 .PHONY: test-integration
 test-integration: ## Run integration tests (requires Postgres)
-	@MCPLOOM_TEST_DATABASE_URL="$(DB_URL)" go test ./... -count=1
+	@MCPLOOM_TEST_DATABASE_URL="$(DB_URL)" go test $(GO_PACKAGES) -count=1
 
 .PHONY: vet
 vet: ## Run go vet
-	@go vet ./...
+	@go vet $(GO_PACKAGES)
 
 .PHONY: tidy
 tidy: ## Tidy go modules

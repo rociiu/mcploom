@@ -186,9 +186,18 @@ export const teamApi = {
 };
 
 const w = (ws: string) => `/api/v1/workspaces/${ws}`;
+const pageQuery = (page?: { limit?: number; offset?: number }) => {
+  if (!page) return "";
+  const params = new URLSearchParams();
+  if (page.limit !== undefined) params.set("limit", String(page.limit));
+  if (page.offset !== undefined) params.set("offset", String(page.offset));
+  const q = params.toString();
+  return q ? `?${q}` : "";
+};
 
 export const integrationApi = {
-  list: (ws: string) => api.get<{ integrations: Integration[] }>(`${w(ws)}/integrations`),
+  list: (ws: string, page?: { limit?: number; offset?: number }) =>
+    api.get<{ integrations: Integration[] }>(`${w(ws)}/integrations${pageQuery(page)}`),
   create: (ws: string, b: { name: string; base_url?: string; source_type?: string }) =>
     api.post<{ integration: Integration }>(`${w(ws)}/integrations`, b),
   import: (ws: string, id: string, b: { spec?: string; url?: string }) =>
@@ -200,7 +209,8 @@ export const integrationApi = {
 };
 
 export const toolApi = {
-  list: (ws: string) => api.get<{ tools: Tool[] }>(`${w(ws)}/tools`),
+  list: (ws: string, page?: { limit?: number; offset?: number }) =>
+    api.get<{ tools: Tool[] }>(`${w(ws)}/tools${pageQuery(page)}`),
   get: (ws: string, id: string) => api.get<{ tool: Tool }>(`${w(ws)}/tools/${id}`),
   update: (ws: string, id: string, b: Partial<Pick<Tool, "name" | "description" | "enabled">>) =>
     api.patch<{ tool: Tool }>(`${w(ws)}/tools/${id}`, b),
@@ -218,6 +228,6 @@ export const analyticsApi = {
 };
 
 export const auditApi = {
-  list: (ws: string, limit = 50) =>
-    api.get<{ audit_logs: AuditLog[] }>(`${w(ws)}/audit-logs?limit=${limit}`),
+  list: (ws: string, page: { limit?: number; offset?: number } = { limit: 50 }) =>
+    api.get<{ audit_logs: AuditLog[] }>(`${w(ws)}/audit-logs${pageQuery(page)}`),
 };

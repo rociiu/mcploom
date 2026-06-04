@@ -30,14 +30,20 @@ type ToolSource interface {
 	RecordInvocation(ctx context.Context, inv domain.ToolInvocation)
 }
 
+// ToolMetrics records process-level tool invocation counters.
+type ToolMetrics interface {
+	RecordToolInvocation(success bool)
+}
+
 // Runtime is the multi-tenant MCP server. A single Runtime serves every
 // workspace; per-workspace mcp-go servers are built lazily and cached, and
 // invalidated whenever a workspace's tools change.
 type Runtime struct {
-	source ToolSource
-	exec   *Executor
-	name   string
-	ver    string
+	source  ToolSource
+	exec    *Executor
+	name    string
+	ver     string
+	metrics ToolMetrics
 
 	mu    sync.Mutex
 	cache map[uuid.UUID]*server.StreamableHTTPServer
@@ -52,6 +58,11 @@ func NewRuntime(source ToolSource, exec *Executor) *Runtime {
 		ver:    "0.1.0",
 		cache:  make(map[uuid.UUID]*server.StreamableHTTPServer),
 	}
+}
+
+// SetMetrics attaches a process-level metrics recorder to the runtime.
+func (rt *Runtime) SetMetrics(metrics ToolMetrics) {
+	rt.metrics = metrics
 }
 
 // Invalidate drops the cached MCP server for a workspace so it is rebuilt with
@@ -116,6 +127,7 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 	return func(ctx context.Context, req gomcp.CallToolRequest) (*gomcp.CallToolResult, error) {
 		baseURL, provider, err := rt.source.ResolveExecution(ctx, tool)
 		if err != nil {
+			rt.recordToolMetric(false)
 			return gomcp.NewToolResultError(fmt.Sprintf("mcploom: resolve execution: %v", err)), nil
 		}
 
@@ -136,6 +148,7 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 			inv.Success = false
 			inv.Error = err.Error()
 			rt.source.RecordInvocation(ctx, inv)
+			rt.recordToolMetric(false)
 			return gomcp.NewToolResultError(fmt.Sprintf("mcploom: upstream call failed: %v", err)), nil
 		}
 
@@ -143,6 +156,7 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 		inv.Success = res.Success()
 		inv.LatencyMS = res.LatencyMS
 		rt.source.RecordInvocation(ctx, inv)
+		rt.recordToolMetric(inv.Success)
 
 		payload := res.RawBody
 		if len(res.Body) > 0 {
@@ -152,5 +166,11 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 			return gomcp.NewToolResultError(fmt.Sprintf("upstream returned HTTP %d: %s", res.StatusCode, payload)), nil
 		}
 		return gomcp.NewToolResultText(payload), nil
+	}
+}
+
+func (rt *Runtime) recordToolMetric(success bool) {
+	if rt.metrics != nil {
+		rt.metrics.RecordToolInvocation(success)
 	}
 }
