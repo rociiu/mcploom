@@ -120,16 +120,13 @@ examples/      sample specs
 
 ## Documentation
 
-- [Installation](docs/installation.md)
-- [Docker setup](docs/docker.md)
-- [Local development](docs/local-development.md)
-- [Creating integrations](docs/creating-integrations.md)
-- [MCP usage](docs/mcp-usage.md)
-- [Team management & roles](docs/team-management.md)
-- [Security model](docs/security-model.md)
-- [Authentication providers](docs/authentication-providers.md)
-- [Observability](docs/observability.md)
-- [Architecture](docs/architecture.md)
+Start with the [documentation index](docs/README.md), or jump in:
+
+- [Getting started](docs/getting-started.md) — run it and call a tool in ~5 min
+- [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Docker setup](docs/docker.md)
+- [Creating integrations](docs/creating-integrations.md) · [MCP usage](docs/mcp-usage.md) · [Resources & prompts](docs/resources-and-prompts.md)
+- [Authentication providers](docs/authentication-providers.md) · [Security model](docs/security-model.md) · [Team management & roles](docs/team-management.md)
+- [Observability](docs/observability.md) · [Architecture](docs/architecture.md) · [Local development](docs/local-development.md)
 
 ## License
 

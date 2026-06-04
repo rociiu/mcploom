@@ -16,7 +16,9 @@ const sections = [
     icon: Rocket,
     title: "Getting started",
     links: [
+      { label: "Getting started (try it)", href: `${REPO_DOCS}/getting-started.md` },
       { label: "Installation", href: `${REPO_DOCS}/installation.md` },
+      { label: "Configuration", href: `${REPO_DOCS}/configuration.md` },
       { label: "Docker setup", href: `${REPO_DOCS}/docker.md` },
       { label: "Local development", href: `${REPO_DOCS}/local-development.md` },
     ],
@@ -34,6 +36,8 @@ const sections = [
     title: "Using MCP",
     links: [
       { label: "MCP usage (Claude, Cursor, …)", href: `${REPO_DOCS}/mcp-usage.md` },
+      { label: "Resources & prompts", href: `${REPO_DOCS}/resources-and-prompts.md` },
+      { label: "Observability", href: `${REPO_DOCS}/observability.md` },
     ],
   },
   {

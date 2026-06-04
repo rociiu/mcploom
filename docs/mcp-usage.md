@@ -18,6 +18,12 @@ or `?key=<key>`). A workspace with no keys is open. See
 [security-model.md](security-model.md#the-public-mcp-endpoint). Add `-H
 'Authorization: Bearer <key>'` to the curl examples below when a key is set.
 
+When the operator has enabled OAuth (`MCPLOOM_MCP_OAUTH_ISSUER`), the endpoint is
+an OAuth 2.1 protected resource: MCP clients that support it discover the
+authorization server from the `WWW-Authenticate` challenge / the
+`/.well-known/oauth-protected-resource/mcp/{slug}` document and present a Bearer
+JWT instead of a static key. Both modes work side by side.
+
 ## Quick check with curl
 
 List tools:
@@ -82,6 +88,12 @@ The dashboard's **Playground** (`/dashboard/playground`) lists your tools, shows
 their JSON schemas, lets you fill arguments, and executes them — displaying the
 request, response, headers, status, and latency. It uses the same execution path
 as the MCP runtime, so what you see in the Playground is what an agent gets.
+
+## Resources & prompts
+
+The endpoint also serves MCP **resources** (`resources/list`, `resources/read`)
+and **prompts** (`prompts/list`, `prompts/get`) when the workspace defines them —
+see [resources-and-prompts.md](resources-and-prompts.md).
 
 ## Notes
 
