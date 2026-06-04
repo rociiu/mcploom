@@ -122,7 +122,7 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 			schema = json.RawMessage(`{"type":"object","properties":{}}`)
 		}
 		def := gomcp.NewToolWithRawSchema(tool.Name, tool.Description, schema)
-		if tool.OutputSchema != nil && len(tool.OutputSchema) > 0 {
+		if len(tool.OutputSchema) > 0 {
 			srv.AddTool(def, rt.handlerFor(workspaceID, tool, string(tool.OutputSchema)))
 		} else {
 			srv.AddTool(def, rt.handlerFor(workspaceID, tool, ""))
@@ -144,7 +144,7 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 	if err == nil {
 		for _, p := range prompts {
 			opts := []gomcp.PromptOption{gomcp.WithPromptDescription(p.Description)}
-			if p.ArgsSchema != nil && len(p.ArgsSchema) > 0 {
+			if len(p.ArgsSchema) > 0 {
 				var args []gomcp.PromptArgument
 				if err := json.Unmarshal(p.ArgsSchema, &args); err == nil {
 					for _, arg := range args {

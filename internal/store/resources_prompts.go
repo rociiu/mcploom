@@ -34,16 +34,6 @@ func scanResource(row pgx.Row) (domain.Resource, error) {
 	return r, nil
 }
 
-func scanResources(rows []domain.Resource, err error) ([]domain.Resource, error) {
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) == 0 {
-		return []domain.Resource{}, nil
-	}
-	return rows, nil
-}
-
 func (s *Store) ListResources(ctx context.Context, workspaceID uuid.UUID) ([]domain.Resource, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+resourceColumns+` FROM resources WHERE workspace_id = $1 ORDER BY name`,

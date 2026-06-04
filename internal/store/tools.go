@@ -20,7 +20,7 @@ type pgxRowScanner interface {
 
 const toolColumns = `id, workspace_id, integration_id, name, description, enabled,
 	method, path_template, input_schema, output_schema, param_locations, request_template,
-	COALESCE(tags,'{}'), tool_set, response_shape, retry, created_at, updated_at`
+	COALESCE(tags,'{}'), COALESCE(tool_set,''), response_shape, retry, created_at, updated_at`
 
 // scanTool reads a single tool from a row-like scanner.
 func scanTool(row pgxRowScanner) (domain.Tool, error) {
@@ -217,23 +217,37 @@ func (s *Store) ResolveExecution(ctx context.Context, tool domain.Tool) (string,
 	}
 	s.providerMu.Unlock()
 
-	var config []byte
-	if encrypted != "" {
-		plain, derr := s.cipher.Decrypt(encrypted)
-		if derr != nil {
-			return "", nil, fmt.Errorf("store: decrypt auth config: %w", derr)
-		}
-		config = plain
-	}
-	provider, err := auth.Build(typ, config)
+	provider, err := s.buildProvider(typ, encrypted, tool.WorkspaceID, tool.IntegrationID)
 	if err != nil {
-		return "", nil, fmt.Errorf("store: build auth provider: %w", err)
+		return "", nil, err
 	}
 
 	s.providerMu.Lock()
 	s.providerCache[tool.IntegrationID] = cachedProvider{version: version, provider: provider}
 	s.providerMu.Unlock()
 	return integration.BaseURL, provider, nil
+}
+
+// buildProvider decrypts the auth config and constructs an AuthProvider. For the
+// authorization-code grant it also attaches the durable per-user token store so
+// the provider can load/refresh tokens. It does not touch the provider cache.
+func (s *Store) buildProvider(typ domain.AuthType, encrypted string, workspaceID, integrationID uuid.UUID) (auth.AuthProvider, error) {
+	var config []byte
+	if encrypted != "" {
+		plain, derr := s.cipher.Decrypt(encrypted)
+		if derr != nil {
+			return nil, fmt.Errorf("store: decrypt auth config: %w", derr)
+		}
+		config = plain
+	}
+	provider, err := auth.Build(typ, config)
+	if err != nil {
+		return nil, fmt.Errorf("store: build auth provider: %w", err)
+	}
+	if ac, ok := provider.(*auth.OAuth2AuthorizationCode); ok {
+		ac.SetTokenStore(&oauthTokenStore{s: s, workspaceID: workspaceID, integrationID: integrationID})
+	}
+	return provider, nil
 }
 
 // RecordInvocation persists analytics for a completed tool call. It is

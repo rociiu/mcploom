@@ -72,7 +72,7 @@ func (s *Server) handleUsageByTool(c *gin.Context) {
 
 type checkAlertsRequest struct {
 	ErrorRateThreshold float64 `json:"error_rate_threshold"`
-	MinRequests       int     `json:"min_requests"`
+	MinRequests        int     `json:"min_requests"`
 	WindowSeconds      int     `json:"window_seconds"`
 }
 

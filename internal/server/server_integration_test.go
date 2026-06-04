@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -50,14 +51,12 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	// Clean slate.
-	for _, tbl := range []string{
-		"audit_logs", "tool_invocations", "tools", "auth_profiles",
-		"mcp_endpoint_keys", "mcp_endpoints", "integrations",
-		"workspace_invitations", "workspace_members", "workspaces", "users",
-		"mcploom_schema_migrations",
-	} {
-		_, _ = st.Pool().Exec(ctx, "DROP TABLE IF EXISTS "+tbl+" CASCADE")
+	// Clean slate: drop and recreate the public schema so every migration
+	// re-applies from scratch. (Dropping the whole schema avoids having to
+	// enumerate every table — which silently breaks whenever a migration adds
+	// one.)
+	if _, err := st.Pool().Exec(ctx, "DROP SCHEMA public CASCADE; CREATE SCHEMA public"); err != nil {
+		t.Fatalf("reset schema: %v", err)
 	}
 	if err := store.Migrate(ctx, st.Pool()); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -682,4 +681,243 @@ func TestCrossTenantIsolation(t *testing.T) {
 
 	// Alice can (sanity check).
 	_ = alice.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", aliceWS))
+}
+
+// TestOAuth2AuthorizationCodeFlow exercises the full per-user authorization-code
+// flow end to end: authorize → IdP callback → token persisted (encrypted) →
+// tool run carries the user's access token to the upstream.
+func TestOAuth2AuthorizationCodeFlow(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+
+	// Fake IdP token endpoint.
+	var lastGrant string
+	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		lastGrant = r.PostForm.Get("grant_type")
+		if r.PostForm.Get("code") != "the-code" {
+			http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"user-at","refresh_token":"user-rt","expires_in":3600}`))
+	}))
+	defer idp.Close()
+
+	// Fake upstream requires the per-user access token.
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer user-at" {
+			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer upstream.Close()
+
+	c := &apiClient{t: t, base: ts.URL}
+	reg := c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "u@acme.test", "name": "U", "password": "supersecret",
+	})
+	c.token = reg["token"].(string)
+	wsResp := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme"})
+	wsID := wsResp["workspace"].(map[string]any)["id"].(string)
+	intResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "API", "base_url": upstream.URL})
+	intID := intResp["integration"].(map[string]any)["id"].(string)
+	spec := fmt.Sprintf(`{"openapi":"3.0.0","info":{"title":"A","version":"1"},
+      "servers":[{"url":%q}],
+      "paths":{"/me":{"get":{"summary":"me","responses":{"200":{"description":"ok"}}}}}}`, upstream.URL)
+	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
+		map[string]any{"spec": spec})
+
+	// Configure authorization-code auth pointing at the fake IdP.
+	c.do("PUT", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/auth", wsID, intID),
+		map[string]any{"type": "oauth2_authorization_code", "config": map[string]any{
+			"token_url":    idp.URL,
+			"auth_url":     "https://idp.example/authorize",
+			"client_id":    "cid",
+			"redirect_uri": ts.URL + "/oauth/callback",
+			"pkce":         true,
+		}})
+
+	// Before connecting, status is disconnected.
+	status := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/oauth/status", wsID, intID))
+	if status["connected"].(bool) {
+		t.Fatal("expected not connected before authorize")
+	}
+
+	// 1. Start authorization → get the URL and extract the state.
+	authResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/oauth/authorize", wsID, intID),
+		map[string]any{"redirect_to": ts.URL + "/livez"})
+	authURL := authResp["authorization_url"].(string)
+	u, err := url.Parse(authURL)
+	if err != nil {
+		t.Fatalf("parse auth url: %v", err)
+	}
+	state := u.Query().Get("state")
+	if state == "" || u.Query().Get("code_challenge") == "" {
+		t.Fatalf("authorization url missing state/PKCE: %s", authURL)
+	}
+
+	// 2. Simulate the IdP redirect to the callback (don't follow the redirect).
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	cbResp, err := noRedirect.Get(ts.URL + "/oauth/callback?code=the-code&state=" + state)
+	if err != nil {
+		t.Fatalf("callback: %v", err)
+	}
+	cbResp.Body.Close()
+	if cbResp.StatusCode != http.StatusFound {
+		t.Fatalf("callback status = %d, want 302", cbResp.StatusCode)
+	}
+	if lastGrant != "authorization_code" {
+		t.Fatalf("IdP grant = %q, want authorization_code", lastGrant)
+	}
+
+	// 3. Status is now connected.
+	status = c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/oauth/status", wsID, intID))
+	if !status["connected"].(bool) {
+		t.Fatal("expected connected after callback")
+	}
+
+	// 4. Running a tool uses the stored per-user token against the upstream.
+	toolsResp := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))
+	toolID := toolsResp["tools"].([]any)[0].(map[string]any)["id"].(string)
+	runResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s/run", wsID, toolID),
+		map[string]any{"arguments": map[string]any{}})
+	result := runResp["result"].(map[string]any)
+	if int(result["status_code"].(float64)) != 200 {
+		t.Fatalf("run status = %v (result: %v)", result["status_code"], result)
+	}
+
+	// 5. A used state is single-use: replaying the callback fails.
+	replay, _ := noRedirect.Get(ts.URL + "/oauth/callback?code=the-code&state=" + state)
+	if replay.StatusCode == http.StatusFound {
+		t.Fatal("expected replayed state to be rejected")
+	}
+	replay.Body.Close()
+
+	// 6. Disconnect clears the token.
+	c.do("DELETE", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/oauth/token", wsID, intID))
+	status = c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/oauth/status", wsID, intID))
+	if status["connected"].(bool) {
+		t.Fatal("expected disconnected after delete")
+	}
+}
+
+// TestSpecLifecycleResync covers G10: importing a spec from a URL, previewing
+// drift via the diff endpoint, and re-syncing while preserving per-tool curation.
+func TestSpecLifecycleResync(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+
+	upstream := "https://api.acme.test"
+	// v1: get_users + get_users_by_id.
+	specV1 := fmt.Sprintf(`{"openapi":"3.0.0","info":{"title":"Acme","version":"1"},
+      "servers":[{"url":%q}],
+      "paths":{
+        "/users":{"get":{"summary":"list users","responses":{"200":{"description":"ok"}}}},
+        "/users/{id}":{"get":{"summary":"get user",
+          "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],
+          "responses":{"200":{"description":"ok"}}}}}}`, upstream)
+	// v2: get_users description changes, get_users_by_id removed, create_users added.
+	specV2 := fmt.Sprintf(`{"openapi":"3.0.0","info":{"title":"Acme","version":"2"},
+      "servers":[{"url":%q}],
+      "paths":{
+        "/users":{
+          "get":{"summary":"list all users","responses":{"200":{"description":"ok"}}},
+          "post":{"summary":"create user","responses":{"201":{"description":"created"}}}}}}`, upstream)
+
+	c := &apiClient{t: t, base: ts.URL}
+	reg := c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "l@acme.test", "name": "L", "password": "supersecret",
+	})
+	c.token = reg["token"].(string)
+	wsID := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme"})["workspace"].(map[string]any)["id"].(string)
+	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "Acme"})["integration"].(map[string]any)["id"].(string)
+
+	// Import v1 (inline; SSRF guard blocks loopback URL fetches in tests).
+	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
+		map[string]any{"spec": specV1})
+
+	// Curate a tool: disable get_users and tag it. Re-sync must preserve this.
+	toolsResp := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))
+	var getUsersID string
+	for _, tt := range toolsResp["tools"].([]any) {
+		m := tt.(map[string]any)
+		if m["name"].(string) == "get_users" {
+			getUsersID = m["id"].(string)
+		}
+	}
+	if getUsersID == "" {
+		t.Fatal("get_users tool not found after import")
+	}
+	c.do("PATCH", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s", wsID, getUsersID),
+		map[string]any{"enabled": false, "tags": []string{"core"}})
+
+	// Preview the diff against v2 (no mutation).
+	diffResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/spec/diff", wsID, intID),
+		map[string]any{"spec": specV2})
+	if !diffResp["has_changes"].(bool) {
+		t.Fatal("expected drift to be detected")
+	}
+	diff := diffResp["diff"].(map[string]any)
+	if got := toStrings(diff["added"]); len(got) != 1 || got[0] != "create_users" {
+		t.Errorf("added = %v, want [create_users]", got)
+	}
+	if got := toStrings(diff["removed"]); len(got) != 1 || got[0] != "get_users_by_id" {
+		t.Errorf("removed = %v, want [get_users_by_id]", got)
+	}
+
+	// The diff must not have changed anything yet.
+	if n := len(c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)); n != 2 {
+		t.Fatalf("diff mutated tools: count = %d, want 2", n)
+	}
+
+	// Re-sync: apply v2.
+	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/spec/resync", wsID, intID),
+		map[string]any{"spec": specV2})
+
+	after := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)
+	names := map[string]map[string]any{}
+	for _, tt := range after {
+		m := tt.(map[string]any)
+		names[m["name"].(string)] = m
+	}
+	if _, ok := names["create_users"]; !ok {
+		t.Error("create_users missing after resync")
+	}
+	if _, ok := names["get_users_by_id"]; ok {
+		t.Error("get_users_by_id should be removed after resync")
+	}
+	// Curation preserved: get_users is still disabled and tagged.
+	gu, ok := names["get_users"]
+	if !ok {
+		t.Fatal("get_users missing after resync")
+	}
+	if gu["enabled"].(bool) {
+		t.Error("resync did not preserve disabled state")
+	}
+	if tags := toStrings(gu["tags"]); len(tags) != 1 || tags[0] != "core" {
+		t.Errorf("resync did not preserve tags: %v", tags)
+	}
+	// Spec-derived field updated: description follows v2.
+	if gu["description"].(string) != "list all users" {
+		t.Errorf("description = %q, want updated from v2", gu["description"])
+	}
+}
+
+func toStrings(v any) []string {
+	if v == nil {
+		return nil
+	}
+	arr, _ := v.([]any)
+	out := make([]string, 0, len(arr))
+	for _, x := range arr {
+		out = append(out, x.(string))
+	}
+	return out
 }

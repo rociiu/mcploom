@@ -17,4 +17,6 @@ ALTER TABLE tools ADD COLUMN response_shape JSONB;
 
 -- Index tool_set and tags for fast filtering in list queries.
 CREATE INDEX idx_tools_tool_set ON tools(workspace_id, tool_set);
-CREATE INDEX idx_tools_tags ON tools USING GIN(workspace_id, tags);
+-- GIN indexes the text[] tags directly; workspace scoping rides the btree
+-- indexes above. (A composite GIN over workspace_id would require btree_gin.)
+CREATE INDEX idx_tools_tags ON tools USING GIN(tags);

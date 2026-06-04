@@ -33,11 +33,11 @@ type ToolUsage struct {
 // UsageByKey aggregates invocation counts per endpoint key.
 type UsageByKey struct {
 	KeyID        uuid.UUID `json:"key_id"`
-	KeyPrefix   string    `json:"key_prefix"`
-	TotalCalls  int64    `json:"total_calls"`
-	ErrorCount  int64    `json:"error_count"`
-	SuccessRate float64  `json:"success_rate"`
-	AvgLatencyMS float64 `json:"avg_latency_ms"`
+	KeyPrefix    string    `json:"key_prefix"`
+	TotalCalls   int64     `json:"total_calls"`
+	ErrorCount   int64     `json:"error_count"`
+	SuccessRate  float64   `json:"success_rate"`
+	AvgLatencyMS float64   `json:"avg_latency_ms"`
 }
 
 // Alert records a triggered alert for a workspace.
@@ -45,9 +45,9 @@ type Alert struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	KeyID       uuid.UUID `json:"key_id,omitempty"`
-	ToolName    string   `json:"tool_name,omitempty"`
-	Type        string   `json:"type"`
-	Message     string   `json:"message"`
+	ToolName    string    `json:"tool_name,omitempty"`
+	Type        string    `json:"type"`
+	Message     string    `json:"message"`
 	FiredAt     time.Time `json:"fired_at"`
 }
 
@@ -221,8 +221,8 @@ func (s *Store) CheckErrorSpike(ctx context.Context, workspaceID uuid.UUID, wind
 				WorkspaceID: workspaceID,
 				KeyID:       keyID,
 				Type:        "error_rate",
-				Message:    fmt.Sprintf("key %s: %.0f%% error rate (%d errors / %d calls)", keyPrefix, (1-successRate)*100, errors, total),
-				FiredAt:    time.Now().UTC(),
+				Message:     fmt.Sprintf("key %s: %.0f%% error rate (%d errors / %d calls)", keyPrefix, (1-successRate)*100, errors, total),
+				FiredAt:     time.Now().UTC(),
 			})
 		}
 	}

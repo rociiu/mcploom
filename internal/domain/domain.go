@@ -98,7 +98,12 @@ type Integration struct {
 	SourceType  SourceType      `json:"source_type"`
 	BaseURL     string          `json:"base_url"`
 	OpenAPISpec json.RawMessage `json:"-"` // raw spec, not echoed to clients by default
-	CreatedAt   time.Time       `json:"created_at"`
+	// SpecURL is the source URL the spec was imported from, if any. It enables
+	// on-demand re-sync and drift detection. Empty for paste/file imports.
+	SpecURL string `json:"spec_url,omitempty"`
+	// SpecSyncedAt is when the spec was last imported/re-synced.
+	SpecSyncedAt *time.Time `json:"spec_synced_at,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 // AuthType enumerates the supported outbound authentication strategies.
@@ -237,11 +242,11 @@ type Alert struct {
 // UsageByKey aggregates invocation counts per endpoint key.
 type UsageByKey struct {
 	KeyID        uuid.UUID `json:"key_id"`
-	KeyPrefix   string    `json:"key_prefix"`
-	TotalCalls  int64     `json:"total_calls"`
-	ErrorCount  int64     `json:"error_count"`
-	SuccessRate float64   `json:"success_rate"`
-	AvgLatencyMS float64  `json:"avg_latency_ms"`
+	KeyPrefix    string    `json:"key_prefix"`
+	TotalCalls   int64     `json:"total_calls"`
+	ErrorCount   int64     `json:"error_count"`
+	SuccessRate  float64   `json:"success_rate"`
+	AvgLatencyMS float64   `json:"avg_latency_ms"`
 }
 
 // ResponseShape carries per-tool response shaping instructions to control
