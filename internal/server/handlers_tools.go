@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/mcploom/mcploom/internal/auth"
 	"github.com/mcploom/mcploom/internal/domain"
 	"github.com/mcploom/mcploom/internal/mcp"
 	"github.com/mcploom/mcploom/internal/store"
@@ -131,13 +132,17 @@ func (s *Server) handleRunTool(c *gin.Context) {
 		return
 	}
 
-	baseURL, provider, err := s.store.ResolveExecution(c.Request.Context(), tool)
+	// Tag the context with the caller's identity so the authorization-code auth
+	// provider (if configured) can pick this user's token.
+	ctx := auth.WithUserID(c.Request.Context(), currentUser(c).String())
+
+	baseURL, provider, err := s.store.ResolveExecution(ctx, tool)
 	if err != nil {
 		serverError(c, err)
 		return
 	}
 
-	result, err := s.executor.Execute(c.Request.Context(), mcp.Invocation{
+	result, err := s.executor.Execute(ctx, mcp.Invocation{
 		BaseURL: baseURL,
 		Tool:    tool,
 		Auth:    provider,

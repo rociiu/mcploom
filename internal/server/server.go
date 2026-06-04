@@ -123,6 +123,11 @@ func (s *Server) routes() {
 	s.engine.GET("/healthz", s.handleHealth)
 	s.engine.GET("/metrics", gin.WrapH(s.metrics.Handler()))
 
+	// Public OAuth2 authorization-code callback. The IdP (not a logged-in user)
+	// drives this redirect, so it can't be behind requireAuth; the single-use
+	// state token carries the trust. See handlers_oauth.go.
+	s.engine.GET("/oauth/callback", s.handleOAuthCallback)
+
 	// Public MCP endpoint: https://host/mcp/{workspace_slug}. Rate limited per
 	// workspace slug.
 	mcpRule := ratelimit.Rule{Limit: s.cfg.MCPRateLimitPerMin, Window: time.Minute}
@@ -174,8 +179,15 @@ func (s *Server) routes() {
 		ws.GET("/integrations", s.handleListIntegrations)
 		ws.POST("/integrations", s.handleCreateIntegration)
 		ws.POST("/integrations/:integrationID/import", s.handleImportSpec)
+		// Spec lifecycle: preview drift, then re-sync (preserving tool curation).
+		ws.POST("/integrations/:integrationID/spec/diff", s.handleDiffSpec)
+		ws.POST("/integrations/:integrationID/spec/resync", s.handleResyncSpec)
 		ws.PUT("/integrations/:integrationID/auth", s.handleConfigureAuth)
 		ws.DELETE("/integrations/:integrationID", s.handleDeleteIntegration)
+		// OAuth2 authorization-code account connection (per dashboard user).
+		ws.POST("/integrations/:integrationID/oauth/authorize", s.handleOAuthAuthorize)
+		ws.GET("/integrations/:integrationID/oauth/status", s.handleOAuthStatus)
+		ws.DELETE("/integrations/:integrationID/oauth/token", s.handleOAuthDisconnect)
 
 		ws.GET("/tools", s.handleListTools)
 		ws.GET("/tools/:toolID", s.handleGetTool)

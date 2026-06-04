@@ -32,17 +32,38 @@ import (
 //
 // Secrets (client_secret, refresh_token) are stored encrypted server-side.
 type OAuth2AuthorizationCode struct {
-	TokenURL    string   `json:"token_url"`
-	AuthURL     string   `json:"auth_url"`
-	ClientID    string   `json:"client_id"`
-	RedirectURI string   `json:"redirect_uri"`
-	Scopes      []string `json:"scopes,omitempty"`
-	PKCE        bool     `json:"pkce"`
+	TokenURL     string   `json:"token_url"`
+	AuthURL      string   `json:"auth_url"`
+	ClientID     string   `json:"client_id"`
+	ClientSecret string   `json:"client_secret,omitempty"`
+	RedirectURI  string   `json:"redirect_uri"`
+	Scopes       []string `json:"scopes,omitempty"`
+	PKCE         bool     `json:"pkce"`
 
 	client *http.Client
 
 	mu     sync.Mutex
-	scopes map[string]*userToken
+	cache  map[string]*userToken // per-user in-process cache (L1)
+	tokens TokenStore            // durable, cross-replica token store (L2)
+}
+
+// TokenStore persists per-user authorization-code tokens durably (encrypted, in
+// the database) so they survive restarts and are shared across replicas. The
+// in-process cache is only an optimization in front of it. When no store is set
+// (e.g. unit tests) the provider falls back to the in-process cache alone.
+type TokenStore interface {
+	// Load returns the stored token for userID. ok is false when none exists.
+	Load(ctx context.Context, userID string) (access, refresh string, expiresAt time.Time, ok bool, err error)
+	// Save upserts the token set for userID.
+	Save(ctx context.Context, userID, access, refresh string, expiresAt time.Time) error
+}
+
+// SetTokenStore attaches a durable token store. Called by the store layer after
+// building the provider so the auth package stays free of persistence concerns.
+func (a *OAuth2AuthorizationCode) SetTokenStore(ts TokenStore) {
+	a.mu.Lock()
+	a.tokens = ts
+	a.mu.Unlock()
 }
 
 type userToken struct {
@@ -66,19 +87,41 @@ func (a *OAuth2AuthorizationCode) Apply(ctx context.Context, req *http.Request) 
 }
 
 func (a *OAuth2AuthorizationCode) tokenForUser(ctx context.Context, uid string) (string, error) {
+	if uid == "" {
+		return "", fmt.Errorf("auth: authorization-code grant requires an end-user identity; this auth type is not usable on the unauthenticated MCP endpoint")
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	if ut, ok := a.scopes[uid]; ok && time.Now().Before(ut.expiresAt.Add(-30*time.Second)) {
+	ut, ok := a.lookup(ctx, uid)
+	if ok && time.Now().Before(ut.expiresAt.Add(-30*time.Second)) {
 		return ut.accessToken, nil
 	}
-
-	ut, ok := a.scopes[uid]
 	if !ok || ut.refreshToken == "" {
-		return "", fmt.Errorf("auth: no cached token for user %q; authorization required", uid)
+		return "", fmt.Errorf("auth: no token for user %q; authorization required", uid)
 	}
-
 	return a.refresh(ctx, uid, ut.refreshToken)
+}
+
+// lookup returns the current token for uid, consulting the in-process cache
+// first and then the durable store. Caller holds a.mu.
+func (a *OAuth2AuthorizationCode) lookup(ctx context.Context, uid string) (*userToken, bool) {
+	if ut, ok := a.cache[uid]; ok {
+		return ut, true
+	}
+	if a.tokens == nil {
+		return nil, false
+	}
+	access, refresh, expiresAt, ok, err := a.tokens.Load(ctx, uid)
+	if err != nil || !ok {
+		return nil, false
+	}
+	ut := &userToken{accessToken: access, refreshToken: refresh, expiresAt: expiresAt}
+	if a.cache == nil {
+		a.cache = make(map[string]*userToken)
+	}
+	a.cache[uid] = ut
+	return ut, true
 }
 
 func (a *OAuth2AuthorizationCode) refresh(ctx context.Context, uid, refreshToken string) (string, error) {
@@ -101,11 +144,21 @@ func (a *OAuth2AuthorizationCode) refresh(ctx context.Context, uid, refreshToken
 	if err := json.Unmarshal(body, &tr); err != nil {
 		return "", fmt.Errorf("auth: decode refresh response: %w", err)
 	}
-	a.storeToken(uid, tr)
+	// Some IdPs omit a fresh refresh_token on refresh; keep the existing one.
+	if tr.RefreshToken == "" {
+		tr.RefreshToken = refreshToken
+	}
+	a.storeToken(ctx, uid, tr)
 	return tr.AccessToken, nil
 }
 
 func (a *OAuth2AuthorizationCode) doToken(ctx context.Context, form url.Values) (*http.Response, []byte, error) {
+	// Client authentication: include client_id always, and client_secret for
+	// confidential clients (public/PKCE clients leave it empty).
+	form.Set("client_id", a.ClientID)
+	if a.ClientSecret != "" {
+		form.Set("client_secret", a.ClientSecret)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.TokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, nil, fmt.Errorf("auth: build token request: %w", err)
@@ -125,38 +178,25 @@ func (a *OAuth2AuthorizationCode) doToken(ctx context.Context, form url.Values) 
 	return resp, body, nil
 }
 
-func (a *OAuth2AuthorizationCode) storeToken(uid string, tr tokenResponse) {
-	if a.scopes == nil {
-		a.scopes = make(map[string]*userToken)
-	}
+// storeToken records a token set in the in-process cache and, when a durable
+// store is attached, persists it. Caller holds a.mu.
+func (a *OAuth2AuthorizationCode) storeToken(ctx context.Context, uid string, tr tokenResponse) {
 	ttl := time.Duration(tr.ExpiresIn) * time.Second
 	if ttl <= 0 {
 		ttl = time.Hour
 	}
-	a.scopes[uid] = &userToken{
+	expiresAt := time.Now().Add(ttl)
+	if a.cache == nil {
+		a.cache = make(map[string]*userToken)
+	}
+	a.cache[uid] = &userToken{
 		accessToken:  tr.AccessToken,
 		refreshToken: tr.RefreshToken,
-		expiresAt:    time.Now().Add(ttl),
+		expiresAt:    expiresAt,
 	}
-}
-
-// StoreToken saves a newly-acquired token for a user (called after the
-// authorization-code exchange). Exposed so callers can provision tokens
-// server-side after handling the OAuth2 callback.
-func (a *OAuth2AuthorizationCode) StoreToken(uid, accessToken, refreshToken string, expiresInSec int) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.scopes == nil {
-		a.scopes = make(map[string]*userToken)
-	}
-	ttl := time.Duration(expiresInSec) * time.Second
-	if ttl <= 0 {
-		ttl = time.Hour
-	}
-	a.scopes[uid] = &userToken{
-		accessToken:  accessToken,
-		refreshToken: refreshToken,
-		expiresAt:    time.Now().Add(ttl),
+	if a.tokens != nil {
+		// Best-effort durable write; an error here only costs a re-auth later.
+		_ = a.tokens.Save(ctx, uid, tr.AccessToken, tr.RefreshToken, expiresAt)
 	}
 }
 
@@ -211,15 +251,24 @@ func userIDFromContext(ctx context.Context) string {
 	return ""
 }
 
+// WithUserID tags a context with the authenticated end-user identity so the
+// authorization-code provider can select that user's token at request time.
+// The dashboard "Run Tool" path sets this; the unauthenticated MCP endpoint
+// does not (authorization-code auth therefore isn't usable there).
+func WithUserID(ctx context.Context, uid string) context.Context {
+	return context.WithValue(ctx, userIDKey, uid)
+}
+
 type contextKey string
 
 const userIDKey contextKey = "uid"
 
-// ExchangeCode trades an authorization code for access + refresh tokens using PKCE.
-func (a *OAuth2AuthorizationCode) ExchangeCode(ctx context.Context, code, codeVerifier string) (tokenResponse, error) {
+// ExchangeCode trades an authorization code for an access + refresh token set
+// (using PKCE when configured) and persists it for uid. Called from the OAuth2
+// callback handler once the IdP has redirected the user back with a code.
+func (a *OAuth2AuthorizationCode) ExchangeCode(ctx context.Context, uid, code, codeVerifier string) error {
 	form := url.Values{}
 	form.Set("grant_type", "authorization_code")
-	form.Set("client_id", a.ClientID)
 	form.Set("code", code)
 	form.Set("redirect_uri", a.RedirectURI)
 	if a.PKCE && codeVerifier != "" {
@@ -228,18 +277,22 @@ func (a *OAuth2AuthorizationCode) ExchangeCode(ctx context.Context, code, codeVe
 
 	resp, body, err := a.doToken(ctx, form)
 	if err != nil {
-		return tokenResponse{}, err
+		return err
 	}
 	if resp.StatusCode >= 300 {
-		return tokenResponse{}, fmt.Errorf("auth: token exchange returned %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("auth: token exchange returned %d: %s", resp.StatusCode, string(body))
 	}
 
 	var tr tokenResponse
 	if err := json.Unmarshal(body, &tr); err != nil {
-		return tokenResponse{}, fmt.Errorf("auth: decode token response: %w", err)
+		return fmt.Errorf("auth: decode token response: %w", err)
 	}
 	if tr.AccessToken == "" {
-		return tokenResponse{}, fmt.Errorf("auth: token response missing access_token")
+		return fmt.Errorf("auth: token response missing access_token")
 	}
-	return tr, nil
+
+	a.mu.Lock()
+	a.storeToken(ctx, uid, tr)
+	a.mu.Unlock()
+	return nil
 }

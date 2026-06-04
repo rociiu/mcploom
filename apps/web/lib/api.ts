@@ -78,6 +78,14 @@ export interface Workspace { id: string; name: string; slug: string; }
 export interface Integration {
   id: string; workspace_id: string; name: string;
   source_type: string; base_url: string; created_at: string;
+  spec_url?: string; spec_synced_at?: string;
+}
+
+export interface SpecDiff {
+  added: string[];
+  removed: string[];
+  changed: { name: string; changes: string[] }[];
+  unchanged: number;
 }
 export type ParamLocation = "path" | "query" | "header" | "body";
 export interface ResponseShape {
@@ -218,6 +226,21 @@ export const integrationApi = {
   configureAuth: (ws: string, id: string, b: { type: string; config: unknown }) =>
     api.put<{ type: string; status: string }>(`${w(ws)}/integrations/${id}/auth`, b),
   remove: (ws: string, id: string) => api.del<void>(`${w(ws)}/integrations/${id}`),
+  // Spec lifecycle: preview drift, then re-sync (preserving tool curation).
+  specDiff: (ws: string, id: string, b?: { spec?: string; url?: string }) =>
+    api.post<{ diff: SpecDiff; has_changes: boolean; source_url: string }>(
+      `${w(ws)}/integrations/${id}/spec/diff`, b ?? {}),
+  specResync: (ws: string, id: string, b?: { spec?: string; url?: string }) =>
+    api.post<{ diff: SpecDiff }>(`${w(ws)}/integrations/${id}/spec/resync`, b ?? {}),
+  // OAuth2 authorization-code (per-user) account connection.
+  oauthAuthorize: (ws: string, id: string, redirectTo?: string) =>
+    api.post<{ authorization_url: string }>(`${w(ws)}/integrations/${id}/oauth/authorize`, {
+      redirect_to: redirectTo,
+    }),
+  oauthStatus: (ws: string, id: string) =>
+    api.get<{ connected: boolean }>(`${w(ws)}/integrations/${id}/oauth/status`),
+  oauthDisconnect: (ws: string, id: string) =>
+    api.del<void>(`${w(ws)}/integrations/${id}/oauth/token`),
 };
 
 export const toolApi = {

@@ -18,6 +18,7 @@ const authTypes = [
   { value: "bearer", label: "Bearer token" },
   { value: "basic", label: "Basic auth" },
   { value: "oauth2_client_credentials", label: "OAuth2 client credentials" },
+  { value: "oauth2_authorization_code", label: "OAuth2 authorization code (per-user)" },
   { value: "custom_header", label: "Custom headers" },
 ];
 
@@ -78,6 +79,18 @@ export default function NewIntegrationWizard() {
       await integrationApi.configureAuth(ws!, integration.id, { type: authType, config });
       setStep(3);
     } catch (e) { setError(msg(e)); } finally { setBusy(false); }
+  }
+
+  // Per-user authorization-code grant: redirect the user to the IdP to connect
+  // their account. On return, the callback stores their token server-side.
+  async function connectAccount() {
+    if (!integration) return;
+    setBusy(true); setError(null);
+    try {
+      const { authorization_url } = await integrationApi.oauthAuthorize(
+        ws!, integration.id, `${window.location.origin}/dashboard/tools`);
+      window.location.href = authorization_url;
+    } catch (e) { setError(msg(e)); setBusy(false); }
   }
 
   return (
@@ -205,6 +218,19 @@ export default function NewIntegrationWizard() {
               Your tools are live on the workspace MCP endpoint. Manage them under Tools, or
               try them in the Playground.
             </p>
+            {authType === "oauth2_authorization_code" && (
+              <div className="space-y-2 rounded-[var(--radius)] border border-[var(--color-border)] p-3">
+                <p className="text-sm font-medium">Connect your account</p>
+                <p className="text-xs text-[var(--color-muted-fg)]">
+                  This integration uses the per-user authorization-code grant. Connect your
+                  account so your tool runs use your access token. (The unauthenticated MCP
+                  endpoint can&apos;t use this auth type.)
+                </p>
+                <Button onClick={connectAccount} disabled={busy}>
+                  {busy ? <Spinner /> : "Connect account"}
+                </Button>
+              </div>
+            )}
             <div className="flex gap-3">
               <Button onClick={() => router.push("/dashboard/tools")}>Go to Tools</Button>
               <Button variant="outline" onClick={() => router.push("/dashboard")}>Back to overview</Button>
@@ -222,6 +248,7 @@ function authPlaceholder(type: string): string {
     case "bearer": return '{ "token": "…" }';
     case "basic": return '{ "username": "…", "password": "…" }';
     case "oauth2_client_credentials": return '{ "token_url": "…", "client_id": "…", "client_secret": "…", "scopes": [] }';
+    case "oauth2_authorization_code": return '{ "auth_url": "…", "token_url": "…", "client_id": "…", "client_secret": "…", "redirect_uri": "https://YOUR_HOST/oauth/callback", "scopes": [], "pkce": true }';
     case "custom_header": return '{ "headers": { "X-Org": "acme" } }';
     default: return "{}";
   }
