@@ -22,9 +22,9 @@ func (s *Store) CreateIntegration(ctx context.Context, workspaceID uuid.UUID, na
 	err := s.pool.QueryRow(ctx,
 		`INSERT INTO integrations (workspace_id, name, source_type, base_url, openapi_spec)
 		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id, workspace_id, name, source_type, base_url, created_at`,
+		 RETURNING id, workspace_id, name, source_type, base_url, spec_url, spec_synced_at, created_at`,
 		workspaceID, name, sourceType, baseURL, nullJSON(spec),
-	).Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt)
+	).Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.SpecURL, &in.SpecSyncedAt, &in.CreatedAt)
 	if err != nil {
 		return domain.Integration{}, fmt.Errorf("store: create integration: %w", err)
 	}
@@ -35,7 +35,7 @@ func (s *Store) CreateIntegration(ctx context.Context, workspaceID uuid.UUID, na
 func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID, limit, offset int) ([]domain.Integration, error) {
 	limit, offset = ClampPage(limit, offset)
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, workspace_id, name, source_type, base_url, created_at
+		`SELECT id, workspace_id, name, source_type, base_url, spec_url, spec_synced_at, created_at
 		 FROM integrations WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
 		workspaceID, limit, offset)
 	if err != nil {
@@ -46,7 +46,7 @@ func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID, lim
 	out := []domain.Integration{}
 	for rows.Next() {
 		var in domain.Integration
-		if err := rows.Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt); err != nil {
+		if err := rows.Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.SpecURL, &in.SpecSyncedAt, &in.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, in)
@@ -58,10 +58,10 @@ func (s *Store) ListIntegrations(ctx context.Context, workspaceID uuid.UUID, lim
 func (s *Store) GetIntegration(ctx context.Context, workspaceID, integrationID uuid.UUID) (domain.Integration, error) {
 	var in domain.Integration
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, workspace_id, name, source_type, base_url, created_at
+		`SELECT id, workspace_id, name, source_type, base_url, spec_url, spec_synced_at, created_at
 		 FROM integrations WHERE id = $1 AND workspace_id = $2`,
 		integrationID, workspaceID).
-		Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.CreatedAt)
+		Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.SpecURL, &in.SpecSyncedAt, &in.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Integration{}, ErrNotFound
 	}
@@ -73,13 +73,15 @@ func (s *Store) GetIntegration(ctx context.Context, workspaceID, integrationID u
 
 // SaveSpec persists the raw spec and (optionally) updates the base URL, scoped
 // to the workspace. An empty baseURL leaves the existing value unchanged.
-func (s *Store) SaveSpec(ctx context.Context, workspaceID, integrationID uuid.UUID, spec json.RawMessage, baseURL string) error {
+func (s *Store) SaveSpec(ctx context.Context, workspaceID, integrationID uuid.UUID, spec json.RawMessage, baseURL, specURL string) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE integrations
 		 SET openapi_spec = $1,
-		     base_url = CASE WHEN $2 <> '' THEN $2 ELSE base_url END
-		 WHERE id = $3 AND workspace_id = $4`,
-		nullJSON(spec), baseURL, integrationID, workspaceID)
+		     base_url = CASE WHEN $2 <> '' THEN $2 ELSE base_url END,
+		     spec_url = CASE WHEN $3 <> '' THEN $3 ELSE spec_url END,
+		     spec_synced_at = now()
+		 WHERE id = $4 AND workspace_id = $5`,
+		nullJSON(spec), baseURL, specURL, integrationID, workspaceID)
 	if err != nil {
 		return fmt.Errorf("store: save spec: %w", err)
 	}

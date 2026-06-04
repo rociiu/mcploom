@@ -232,11 +232,16 @@ APIs. It is **not yet enough** to be a competitive *managed* SaaS or to wrap man
 real-world user-facing APIs. Gaps, by tier:
 
 ### Tier 1 — needed to work well on real APIs
-- **G1 · Delegated / per-user auth.** Only `oauth2_client_credentials` (service
-  auth) exists. Many target APIs (GitHub user data, Google, Slack) need OAuth2
-  **authorization-code** with token refresh and per-end-user identity. Without
-  it the addressable API set is limited. Also missing: AWS SigV4, mTLS, request
-  signing.
+- **G1 · Delegated / per-user auth. ✅ DONE.** `oauth2_authorization_code` is now
+  wired end to end: provider with PKCE + token refresh (`internal/auth`), per-user
+  encrypted token persistence + single-use state round-trip (`oauth_tokens` /
+  `oauth_states`, migration 11), and HTTP flow — `POST …/oauth/authorize`,
+  public `GET /oauth/callback`, `…/oauth/status`, `…/oauth/token` (disconnect).
+  The run-tool path tags the context with the caller's identity so each user's
+  token is used; the unauthenticated MCP endpoint errors (no end-user identity).
+  Dashboard wizard gained a **Connect account** button. Covered by auth unit
+  tests + `TestOAuth2AuthorizationCodeFlow`. Still missing (future): AWS SigV4,
+  mTLS, request signing.
 - **G2 · Agent-grade tool curation.** A 200-operation spec becomes 200 tools,
   which degrades agent performance and blows the context budget. Need:
   select/deselect which operations become tools, tags / tool-sets, per-parameter
@@ -264,8 +269,17 @@ real-world user-facing APIs. Gaps, by tier:
 - **G9 · Usage analytics per key/tool**, exportable, with error-spike alerting.
 
 ### Tier 4 — lifecycle & ops
-- **G10 · Spec lifecycle:** versioning, diff & review before publish, scheduled
-  re-sync from a spec URL, drift detection.
+- **G10 · Spec lifecycle. ✅ DONE (core).** On-demand drift detection + re-sync:
+  integrations remember their source `spec_url` (migration 12); `POST
+  …/spec/diff` previews added/removed/changed tools without mutating;
+  `POST …/spec/resync` applies the new spec while **preserving per-tool curation**
+  (enabled/tags/tool_set/response_shape/retry) for tools that still exist
+  (`store.ResyncTools`, vs the wipe-and-recreate `ReplaceTools` used on first
+  import). Dashboard integrations list gained a re-sync button (shown when a
+  `spec_url` exists) that previews the diff and confirms before applying. Covered
+  by `TestDiffSpec`/`TestJSONEqual` (pure) + `TestSpecLifecycleResync` (e2e,
+  asserts curation is preserved). Still future: spec *versioning* history and
+  *scheduled* auto re-sync (currently manual/on-demand).
 - **G11 · Compliance/ops:** automated backups, master-key rotation, data
   export/delete (GDPR), Helm chart / k8s manifests, audit-log export & retention.
 

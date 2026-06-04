@@ -123,13 +123,44 @@ refreshed. A delete scoped to a workspace you don't belong to returns `404`.
 
 ## Re-importing
 
-Re-running import replaces the integration's tools with the freshly generated
-set (in a single transaction), so iterating on a spec is safe.
+Re-running import (`POST .../import`) replaces the integration's tools with the
+freshly generated set (in a single transaction), so iterating on a spec is safe.
+**Note:** plain re-import resets per-tool curation (enable/disable, tags,
+response shaping). To update an existing integration in place, prefer re-sync.
+
+## Drift detection & re-sync (spec lifecycle)
+
+When you imported by URL, the integration remembers that source so you can keep
+it current without re-doing the wizard.
+
+Preview what would change, without mutating anything:
+
+```http
+POST /api/v1/workspaces/{workspaceID}/integrations/{integrationID}/spec/diff
+{ }                       # re-fetches the stored spec_url; or pass {"url":…} / {"spec":…}
+→ { "has_changes": true,
+    "diff": { "added": [...], "removed": [...],
+              "changed": [{"name":"get_user","changes":["path","description"]}],
+              "unchanged": 12 } }
+```
+
+Apply the new spec, **preserving per-tool curation** (enabled flag, tags,
+tool_set, response_shape, retry) for tools that still exist; tools missing from
+the new spec are removed and genuinely new ones are added:
+
+```http
+POST /api/v1/workspaces/{workspaceID}/integrations/{integrationID}/spec/resync
+→ { "diff": { ... } }     # the diff that was applied; runtime is invalidated
+```
+
+The dashboard Integrations list shows a re-sync button for any integration with
+a stored `spec_url`; it previews the diff and asks for confirmation first.
 
 ## Activity / audit log
 
 Every mutation above is recorded in the workspace audit log
-(`integration.created`, `integration.spec_imported`, `integration.auth_configured`,
+(`integration.created`, `integration.spec_imported`, `integration.spec_resynced`,
+`integration.auth_configured`, `integration.oauth_disconnected`,
 `integration.deleted`, `tool.updated`, `tool.deleted`, `endpoint.updated`,
 `workspace.created`):
 

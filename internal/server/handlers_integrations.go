@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/mcploom/mcploom/internal/auth"
+	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/domain"
 	"github.com/mcploom/mcploom/internal/store"
 )
@@ -129,7 +130,9 @@ func (s *Server) handleImportSpec(c *gin.Context) {
 		return
 	}
 
-	if err := s.store.SaveSpec(c.Request.Context(), wsID, integrationID, json.RawMessage(raw), spec.BaseURL); err != nil {
+	// Remember the source URL (when imported by URL) so the integration can be
+	// re-synced later.
+	if err := s.store.SaveSpec(c.Request.Context(), wsID, integrationID, json.RawMessage(raw), spec.BaseURL, strings.TrimSpace(req.URL)); err != nil {
 		serverError(c, err)
 		return
 	}
@@ -197,6 +200,118 @@ func (s *Server) fetchSpec(c *gin.Context, url string) ([]byte, error) {
 		return nil, errors.New("spec url returned HTTP " + resp.Status)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+}
+
+// resyncSpecRequest optionally overrides where the spec is fetched from. When
+// empty, the lifecycle endpoints reuse the integration's stored spec_url.
+type resyncSpecRequest struct {
+	Spec string `json:"spec"`
+	URL  string `json:"url"`
+}
+
+// specForLifecycle resolves and parses the spec for a diff/resync request: it
+// uses an inline body or URL if provided, otherwise the integration's stored
+// spec_url. Returns the parsed spec and the raw bytes + source URL used.
+func (s *Server) specForLifecycle(c *gin.Context, integration domain.Integration, req resyncSpecRequest) (*connector.Spec, []byte, string, error) {
+	sourceURL := strings.TrimSpace(req.URL)
+	var raw []byte
+	var err error
+	switch {
+	case strings.TrimSpace(req.Spec) != "":
+		raw = []byte(req.Spec)
+		sourceURL = "" // inline overrides; don't claim a source URL
+	case sourceURL != "":
+		raw, err = s.fetchSpec(c, sourceURL)
+	case integration.SpecURL != "":
+		sourceURL = integration.SpecURL
+		raw, err = s.fetchSpec(c, sourceURL)
+	default:
+		return nil, nil, "", errors.New("no spec source: this integration has no stored spec_url; provide 'spec' or 'url'")
+	}
+	if err != nil {
+		return nil, nil, "", err
+	}
+	parser, err := s.parsers.Get(integration.SourceType)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	spec, err := parser.Parse(c.Request.Context(), raw)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("could not parse spec: %w", err)
+	}
+	return spec, raw, sourceURL, nil
+}
+
+// handleDiffSpec previews how re-importing a spec would change the integration's
+// tools, without applying anything (drift detection / review-before-publish).
+func (s *Server) handleDiffSpec(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	wsID := currentWorkspace(c)
+	integration, err := s.store.GetIntegration(c.Request.Context(), wsID, integrationID)
+	if err != nil {
+		notFound(c, "integration not found")
+		return
+	}
+	var req resyncSpecRequest
+	_ = c.ShouldBindJSON(&req)
+
+	spec, _, sourceURL, err := s.specForLifecycle(c, integration, req)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	diff, err := s.store.DiffSpec(c.Request.Context(), wsID, integrationID, spec)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"diff":        diff,
+		"has_changes": diff.HasChanges(),
+		"source_url":  sourceURL,
+	})
+}
+
+// handleResyncSpec re-imports a spec and applies it, preserving per-tool
+// curation for tools that still exist. Returns the diff that was applied.
+func (s *Server) handleResyncSpec(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	wsID := currentWorkspace(c)
+	integration, err := s.store.GetIntegration(c.Request.Context(), wsID, integrationID)
+	if err != nil {
+		notFound(c, "integration not found")
+		return
+	}
+	var req resyncSpecRequest
+	_ = c.ShouldBindJSON(&req)
+
+	spec, raw, sourceURL, err := s.specForLifecycle(c, integration, req)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if err := s.store.SaveSpec(c.Request.Context(), wsID, integrationID, json.RawMessage(raw), spec.BaseURL, sourceURL); err != nil {
+		serverError(c, err)
+		return
+	}
+	diff, err := s.store.ResyncTools(c.Request.Context(), wsID, integrationID, spec)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	s.runtime.Invalidate(wsID)
+	s.auditCtx(c, auditSpecResynced, integration.Name, gin.H{
+		"added": len(diff.Added), "removed": len(diff.Removed), "changed": len(diff.Changed),
+	})
+	c.JSON(http.StatusOK, gin.H{"diff": diff})
 }
 
 type configureAuthRequest struct {

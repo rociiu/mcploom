@@ -2,11 +2,15 @@
 
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Plug, Trash2 } from "lucide-react";
-import { integrationApi } from "@/lib/api";
+import { Plug, RefreshCw, Trash2 } from "lucide-react";
+import { integrationApi, type SpecDiff } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, Spinner } from "@/components/ui";
+
+function diffSummary(d: SpecDiff): string {
+  return `${d.added.length} added, ${d.changed.length} changed, ${d.removed.length} removed (${d.unchanged} unchanged)`;
+}
 
 const PAGE_SIZE = 50;
 
@@ -35,6 +39,27 @@ export default function IntegrationsPage() {
     onError: (e) => toast.error(errMessage(e, "Could not delete integration")),
   });
 
+  // Re-sync: first preview the diff, confirm, then apply (preserving curation).
+  const resync = useMutation({
+    mutationFn: async (id: string) => {
+      const { diff, has_changes } = await integrationApi.specDiff(ws!, id);
+      if (!has_changes) {
+        toast.success("Already up to date — no drift detected");
+        return;
+      }
+      if (!confirm(`Re-sync will apply: ${diffSummary(diff)}.\nTool curation (enabled, tags, response shaping) is preserved. Continue?`)) {
+        return;
+      }
+      const res = await integrationApi.specResync(ws!, id);
+      toast.success(`Re-synced: ${diffSummary(res.diff)}`);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tools", ws] });
+      qc.invalidateQueries({ queryKey: ["integrations", ws] });
+    },
+    onError: (e) => toast.error(errMessage(e, "Could not re-sync spec")),
+  });
+
   const integrations = data?.pages.flatMap((page) => page.integrations) ?? [];
 
   return (
@@ -60,6 +85,18 @@ export default function IntegrationsPage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Badge tone="primary">{i.source_type}</Badge>
+                  {i.spec_url && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Re-sync ${i.name}`}
+                      title="Check for spec changes and re-sync"
+                      disabled={resync.isPending}
+                      onClick={() => resync.mutate(i.id)}
+                    >
+                      <RefreshCw className={`h-4 w-4 ${resync.isPending ? "animate-spin" : ""}`} />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"

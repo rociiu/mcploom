@@ -27,6 +27,7 @@ interface — every source type translates its native description into the same
 - [x] Audit log + UI
 - [x] Resource deletion (integrations, tools) & endpoint enable/disable
 - [x] Team management & RBAC (invites, roles, owner/admin/member)
+- [x] OAuth2 authorization-code (per-user) outbound auth with PKCE + token refresh
 - [ ] Per-tool rate limiting & response transformation / field filtering
 - [ ] Pagination helpers for list endpoints
 - [ ] Webhook → MCP (expose webhooks as callable tools + event streams)
@@ -41,7 +42,9 @@ interface — every source type translates its native description into the same
 - [ ] **Database → MCP** — curated SQL queries / views exposed as read tools.
 - [ ] Team management & RBAC (invite members, roles beyond owner)
 - [ ] Managed SaaS edition (billing, usage metering, org hierarchy)
-- [ ] Tool versioning & change review before publish
+- [x] Spec lifecycle: drift detection (`spec/diff`) + on-demand re-sync
+      (`spec/resync`) that preserves per-tool curation
+- [ ] Tool versioning & change review before publish (history + scheduled re-sync)
 - [ ] OpenTelemetry tracing across the gateway
 
 ## How source connectors plug in
