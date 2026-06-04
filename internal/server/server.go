@@ -16,6 +16,7 @@ import (
 	"github.com/mcploom/mcploom/internal/config"
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/mcp"
+	"github.com/mcploom/mcploom/internal/mcpauth"
 	"github.com/mcploom/mcploom/internal/observability"
 	"github.com/mcploom/mcploom/internal/ratelimit"
 	"github.com/mcploom/mcploom/internal/safehttp"
@@ -34,7 +35,10 @@ type Server struct {
 	metrics  *observability.Metrics
 	// importClient fetches user-supplied spec URLs, SSRF-guarded when enabled.
 	importClient *http.Client
-	engine       *gin.Engine
+	// mcpAuth validates OAuth 2.1 Bearer JWTs on the MCP endpoint. Nil unless
+	// MCPLOOM_MCP_OAUTH_ISSUER is configured (static endpoint keys still work).
+	mcpAuth *mcpauth.Verifier
+	engine  *gin.Engine
 }
 
 // New constructs a Server and registers all routes. A nil limiter defaults to
@@ -60,6 +64,23 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 		runtime.SetMetrics(metrics)
 	}
 
+	// When an OAuth issuer is configured, the MCP endpoint becomes an OAuth 2.1
+	// protected resource that accepts Bearer JWTs from that authorization server.
+	var mcpAuth *mcpauth.Verifier
+	if cfg.MCPOAuthIssuer != "" {
+		v, err := mcpauth.New(mcpauth.Config{
+			Issuer:   cfg.MCPOAuthIssuer,
+			Audience: cfg.MCPOAuthAudience,
+			JWKSURL:  cfg.MCPOAuthJWKSURL,
+		})
+		if err != nil {
+			slog.Error("MCP OAuth disabled: invalid configuration", "error", err)
+		} else {
+			mcpAuth = v
+			slog.Info("MCP endpoint OAuth 2.1 protected resource enabled", "issuer", cfg.MCPOAuthIssuer)
+		}
+	}
+
 	s := &Server{
 		cfg:          cfg,
 		store:        st,
@@ -69,6 +90,7 @@ func New(cfg *config.Config, st *store.Store, runtime *mcp.Runtime, executor *mc
 		limiter:      limiter,
 		metrics:      metrics,
 		importClient: importClient,
+		mcpAuth:      mcpAuth,
 		engine:       gin.New(),
 	}
 	s.routes()
@@ -127,6 +149,10 @@ func (s *Server) routes() {
 	// drives this redirect, so it can't be behind requireAuth; the single-use
 	// state token carries the trust. See handlers_oauth.go.
 	s.engine.GET("/oauth/callback", s.handleOAuthCallback)
+
+	// RFC 9728 protected-resource metadata for the MCP endpoint: lets MCP clients
+	// discover which authorization server to use. Served only when OAuth is on.
+	s.engine.GET("/.well-known/oauth-protected-resource/mcp/:slug", s.handleProtectedResourceMetadata)
 
 	// Public MCP endpoint: https://host/mcp/{workspace_slug}. Rate limited per
 	// workspace slug.

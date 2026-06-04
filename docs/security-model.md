@@ -51,6 +51,26 @@
   posture). A presented key must always validate, so revoked keys are rejected.
 - The endpoint's `enabled` flag still gates access independently (`403` when off).
 
+### OAuth 2.1 protected resource (optional)
+
+Set `MCPLOOM_MCP_OAUTH_ISSUER` to make the MCP endpoint an OAuth 2.1 protected
+resource (RFC 9728), the model newer MCP clients expect:
+
+- MCPLoom acts as a **resource server**: it accepts `Authorization: Bearer <JWT>`
+  access tokens issued by the configured external **authorization server** and
+  validates their signature (against the AS's JWKS, discovered from the issuer's
+  well-known metadata), issuer, audience (`MCPLOOM_MCP_OAUTH_AUDIENCE`, default
+  = `MCPLOOM_PUBLIC_BASE_URL`), and expiry. Symmetric/`none` algorithms are
+  rejected; JWKS is cached and refreshed on key rotation.
+- A 401 carries a `WWW-Authenticate: Bearer … resource_metadata="…"` challenge
+  pointing at `GET /.well-known/oauth-protected-resource/mcp/{slug}`, whose
+  document advertises the authorization server — so a client can discover and
+  complete the flow automatically.
+- Static endpoint keys keep working alongside OAuth (a credential with two `.`
+  separators is treated as a JWT, otherwise as a key), so existing integrations
+  are unaffected. MCPLoom is only a resource server — it does not itself issue
+  tokens.
+
 ## Outbound requests (SSRF)
 
 Spec-by-URL import and tool execution make server-side HTTP calls, so they are a

@@ -60,6 +60,18 @@ type Config struct {
 	// OTLPEndpoint enables OpenTelemetry tracing (OTLP/HTTP) when set, e.g.
 	// "http://localhost:4318". Empty disables tracing.
 	OTLPEndpoint string
+
+	// MCPOAuthIssuer, when set, makes the MCP endpoint an OAuth 2.1 protected
+	// resource (RFC 9728): it accepts Bearer JWTs issued by this authorization
+	// server (in addition to static endpoint keys) and advertises
+	// protected-resource metadata so MCP clients can discover how to authorize.
+	MCPOAuthIssuer string
+	// MCPOAuthAudience is the expected `aud` claim on presented tokens. Defaults
+	// to PublicBaseURL when empty.
+	MCPOAuthAudience string
+	// MCPOAuthJWKSURL optionally overrides JWKS discovery (otherwise the issuer's
+	// well-known metadata is used to locate the JWKS).
+	MCPOAuthJWKSURL string
 }
 
 // Load reads configuration from the environment, applying defaults suitable for
@@ -88,6 +100,14 @@ func Load() (*Config, error) {
 
 		MCPRequireAuth: getbool("MCPLOOM_MCP_REQUIRE_AUTH", false),
 		OTLPEndpoint:   getenv("OTEL_EXPORTER_OTLP_ENDPOINT", os.Getenv("MCPLOOM_OTLP_ENDPOINT")),
+
+		MCPOAuthIssuer:   strings.TrimRight(getenv("MCPLOOM_MCP_OAUTH_ISSUER", ""), "/"),
+		MCPOAuthAudience: getenv("MCPLOOM_MCP_OAUTH_AUDIENCE", ""),
+		MCPOAuthJWKSURL:  getenv("MCPLOOM_MCP_OAUTH_JWKS_URL", ""),
+	}
+	// The protected resource's default audience is its own public base URL.
+	if c.MCPOAuthIssuer != "" && c.MCPOAuthAudience == "" {
+		c.MCPOAuthAudience = c.PublicBaseURL
 	}
 
 	if c.MasterKey == "" {

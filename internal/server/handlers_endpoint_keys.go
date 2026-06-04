@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -98,21 +99,33 @@ func extractMCPKey(c *gin.Context) string {
 func (s *Server) authorizeMCP(c *gin.Context, workspaceID uuid.UUID) (bool, uuid.UUID) {
 	presented := extractMCPKey(c)
 	if presented != "" {
+		// A JWT (three dot-separated segments) is an OAuth 2.1 access token when
+		// the endpoint is configured as a protected resource; anything else is a
+		// static endpoint key.
+		if s.mcpAuth != nil && looksLikeJWT(presented) {
+			if _, err := s.mcpAuth.Verify(c.Request.Context(), presented); err != nil {
+				s.unauthorizedMCP(c, "invalid_token")
+				return false, uuid.Nil
+			}
+			return true, uuid.Nil // valid OAuth token; not tied to an endpoint key
+		}
 		keyID, err := s.store.ValidateEndpointKey(c.Request.Context(), workspaceID, presented)
 		if err != nil {
 			serverError(c, err)
 			return false, uuid.Nil
 		}
 		if keyID == uuid.Nil {
-			unauthorizedMCP(c)
+			s.unauthorizedMCP(c, "invalid_token")
 			return false, uuid.Nil
 		}
 		c.Set("keyID", keyID)
 		return true, keyID
 	}
 
-	if s.cfg.MCPRequireAuth {
-		unauthorizedMCP(c)
+	// No credential presented. OAuth-protected resources always challenge; for
+	// static-key mode, only require auth when forced or when keys exist.
+	if s.mcpAuth != nil || s.cfg.MCPRequireAuth {
+		s.unauthorizedMCP(c, "")
 		return false, uuid.Nil
 	}
 	hasKeys, err := s.store.HasActiveEndpointKeys(c.Request.Context(), workspaceID)
@@ -121,13 +134,47 @@ func (s *Server) authorizeMCP(c *gin.Context, workspaceID uuid.UUID) (bool, uuid
 		return false, uuid.Nil
 	}
 	if hasKeys {
-		unauthorizedMCP(c)
+		s.unauthorizedMCP(c, "")
 		return false, uuid.Nil
 	}
 	return true, uuid.Nil // open mode
 }
 
-func unauthorizedMCP(c *gin.Context) {
+func looksLikeJWT(tok string) bool {
+	return strings.Count(tok, ".") == 2
+}
+
+// unauthorizedMCP writes a 401 with a WWW-Authenticate challenge. When the
+// endpoint is an OAuth protected resource it points clients at the
+// protected-resource metadata document (RFC 9728 §5.1) so they can discover the
+// authorization server. errCode (e.g. "invalid_token") is optional.
+func (s *Server) unauthorizedMCP(c *gin.Context, errCode string) {
+	if s.mcpAuth != nil {
+		metaURL := s.cfg.PublicBaseURL + "/.well-known/oauth-protected-resource/mcp/" + c.Param("slug")
+		challenge := fmt.Sprintf(`Bearer realm="mcploom", resource_metadata=%q`, metaURL)
+		if errCode != "" {
+			challenge += fmt.Sprintf(`, error=%q`, errCode)
+		}
+		c.Header("WWW-Authenticate", challenge)
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization required"})
+		return
+	}
 	c.Header("WWW-Authenticate", `Bearer realm="mcploom"`)
 	c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid MCP endpoint key"})
+}
+
+// handleProtectedResourceMetadata serves RFC 9728 metadata for an MCP endpoint,
+// advertising the authorization server an MCP client should use. Available only
+// when the MCP endpoint is configured as an OAuth protected resource.
+func (s *Server) handleProtectedResourceMetadata(c *gin.Context) {
+	if s.mcpAuth == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "this MCP endpoint does not use OAuth"})
+		return
+	}
+	slug := c.Param("slug")
+	c.JSON(http.StatusOK, gin.H{
+		"resource":                 s.cfg.PublicBaseURL + "/mcp/" + slug,
+		"authorization_servers":    []string{s.mcpAuth.Issuer()},
+		"bearer_methods_supported": []string{"header"},
+	})
 }

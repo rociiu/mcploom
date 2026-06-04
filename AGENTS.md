@@ -126,9 +126,13 @@ Dependency direction points inward: `domain` knows nothing about HTTP/SQL/MCP.
 - **MCP streamable HTTP runs stateless** (`server.WithStateLess(true)`), so the
   gateway scales horizontally and can mount under `/mcp/:slug` — the handler
   dispatches purely on HTTP method, ignoring the path.
-- **MCP endpoint authN is slug-based in 0.1.x.** The `/mcp/{slug}` surface is
-  gated by knowing the unguessable slug + the endpoint `enabled` flag. Stronger
-  per-endpoint tokens are a 0.2.x roadmap item — see `docs/security-model.md`.
+- **MCP endpoint authN is layered.** The `/mcp/{slug}` surface is gated by the
+  unguessable slug + the endpoint `enabled` flag, then by credentials:
+  per-endpoint API keys (hashed, shown once) and — when
+  `MCPLOOM_MCP_OAUTH_ISSUER` is set — OAuth 2.1 Bearer JWTs validated against an
+  external authorization server (`internal/mcpauth`), with RFC 9728
+  protected-resource metadata at `/.well-known/oauth-protected-resource/mcp/:slug`.
+  See `docs/security-model.md`.
 - **Redis backs rate limiting** (`internal/ratelimit`) when reachable; without
   it the limiter falls back to in-memory, so single-node needs no Redis.
 

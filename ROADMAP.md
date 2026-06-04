@@ -28,6 +28,8 @@ interface — every source type translates its native description into the same
 - [x] Resource deletion (integrations, tools) & endpoint enable/disable
 - [x] Team management & RBAC (invites, roles, owner/admin/member)
 - [x] OAuth2 authorization-code (per-user) outbound auth with PKCE + token refresh
+- [x] MCP endpoint OAuth 2.1 protected-resource (RFC 9728) — Bearer JWT
+      validation against an external authorization server + metadata discovery
 - [ ] Per-tool rate limiting & response transformation / field filtering
 - [ ] Pagination helpers for list endpoints
 - [ ] Webhook → MCP (expose webhooks as callable tools + event streams)

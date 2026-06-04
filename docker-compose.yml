@@ -63,6 +63,10 @@ services:
       MCPLOOM_SSRF_ALLOW_HOSTS: ${MCPLOOM_SSRF_ALLOW_HOSTS:-}
       # MCP endpoint auth
       MCPLOOM_MCP_REQUIRE_AUTH: ${MCPLOOM_MCP_REQUIRE_AUTH:-false}
+      # MCP OAuth 2.1 protected resource (optional; empty disables)
+      MCPLOOM_MCP_OAUTH_ISSUER: ${MCPLOOM_MCP_OAUTH_ISSUER:-}
+      MCPLOOM_MCP_OAUTH_AUDIENCE: ${MCPLOOM_MCP_OAUTH_AUDIENCE:-}
+      MCPLOOM_MCP_OAUTH_JWKS_URL: ${MCPLOOM_MCP_OAUTH_JWKS_URL:-}
       # Observability (OTLP/HTTP tracing endpoint; empty disables tracing)
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     ports:

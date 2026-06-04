@@ -63,3 +63,32 @@ func TestLoadEnvOverrides(t *testing.T) {
 		t.Errorf("CORSOrigins = %v", c.CORSOrigins)
 	}
 }
+
+func TestLoadMCPOAuthAudienceDefaultsToBaseURL(t *testing.T) {
+	t.Setenv("MCPLOOM_MASTER_KEY", "k")
+	t.Setenv("MCPLOOM_PUBLIC_BASE_URL", "https://mcp.example.com")
+	t.Setenv("MCPLOOM_MCP_OAUTH_ISSUER", "https://id.example.com/")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Trailing slash trimmed on the issuer.
+	if c.MCPOAuthIssuer != "https://id.example.com" {
+		t.Errorf("MCPOAuthIssuer = %q", c.MCPOAuthIssuer)
+	}
+	// Audience defaults to the public base URL when issuer is set.
+	if c.MCPOAuthAudience != "https://mcp.example.com" {
+		t.Errorf("MCPOAuthAudience = %q, want public base URL", c.MCPOAuthAudience)
+	}
+}
+
+func TestLoadMCPOAuthOffByDefault(t *testing.T) {
+	t.Setenv("MCPLOOM_MASTER_KEY", "k")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.MCPOAuthIssuer != "" || c.MCPOAuthAudience != "" {
+		t.Errorf("MCP OAuth should be off by default: issuer=%q audience=%q", c.MCPOAuthIssuer, c.MCPOAuthAudience)
+	}
+}

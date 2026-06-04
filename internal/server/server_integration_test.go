@@ -3,8 +3,12 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/mcploom/mcploom/internal/config"
 	"github.com/mcploom/mcploom/internal/connector"
 	"github.com/mcploom/mcploom/internal/graphql"
@@ -32,8 +37,9 @@ func testDatabaseURL() string {
 }
 
 // setupServer builds a fully-wired Server against the test database, resetting
-// the schema so each run is deterministic.
-func setupServer(t *testing.T) (*httptest.Server, func()) {
+// the schema so each run is deterministic. Optional opts mutate the config
+// before the server is built (e.g. to enable MCP OAuth).
+func setupServer(t *testing.T, opts ...func(*config.Config)) (*httptest.Server, func()) {
 	t.Helper()
 	dsn := testDatabaseURL()
 	if dsn == "" {
@@ -71,6 +77,9 @@ func setupServer(t *testing.T) (*httptest.Server, func()) {
 		RateLimitEnabled: true, AuthRateLimitPerMin: 10000, MCPRateLimitPerMin: 10000,
 		// Guard spec-by-URL imports (exercised by TestImportSpecBlocksSSRF).
 		SSRFProtectImport: true,
+	}
+	for _, opt := range opts {
+		opt(cfg)
 	}
 	parsers := connector.NewRegistry()
 	parsers.Register(openapi.New())
@@ -920,4 +929,145 @@ func toStrings(v any) []string {
 		out = append(out, x.(string))
 	}
 	return out
+}
+
+// asForTest is a minimal authorization server (discovery + JWKS + signing) for
+// exercising the MCP endpoint as an OAuth 2.1 protected resource.
+type asForTest struct {
+	srv *httptest.Server
+	key *rsa.PrivateKey
+}
+
+func newASForTest(t *testing.T) *asForTest {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := &asForTest{key: key}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"jwks_uri": as.srv.URL + "/jwks"})
+	})
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		pub := key.PublicKey
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{
+			"kty": "RSA", "kid": "k1",
+			"n": base64.RawURLEncoding.EncodeToString(pub.N.Bytes()),
+			"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(pub.E)).Bytes()),
+		}}})
+	})
+	as.srv = httptest.NewServer(mux)
+	t.Cleanup(as.srv.Close)
+	return as
+}
+
+func (as *asForTest) sign(t *testing.T, aud string) string {
+	t.Helper()
+	now := time.Now()
+	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
+		Issuer:    as.srv.URL,
+		Subject:   "agent-1",
+		Audience:  jwt.ClaimStrings{aud},
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(now.Add(time.Hour)),
+	})
+	tok.Header["kid"] = "k1"
+	s, err := tok.SignedString(as.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// TestMCPProtectedResourceOAuth covers G4: the MCP endpoint accepts OAuth 2.1
+// Bearer JWTs from a configured authorization server and advertises RFC 9728
+// protected-resource metadata.
+func TestMCPProtectedResourceOAuth(t *testing.T) {
+	as := newASForTest(t)
+	const audience = "http://mcploom.test/mcp"
+
+	ts, cleanup := setupServer(t, func(c *config.Config) {
+		c.MCPOAuthIssuer = as.srv.URL
+		c.MCPOAuthAudience = audience
+	})
+	defer cleanup()
+
+	c := &apiClient{t: t, base: ts.URL}
+	reg := c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "o@acme.test", "name": "O", "password": "supersecret",
+	})
+	c.token = reg["token"].(string)
+	wsResp := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme"})
+	wsID := wsResp["workspace"].(map[string]any)["id"].(string)
+	slug := wsResp["workspace"].(map[string]any)["slug"].(string)
+	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "API"})["integration"].(map[string]any)["id"].(string)
+	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
+		map[string]any{"spec": `{"openapi":"3.0.0","info":{"title":"A","version":"1"},
+          "servers":[{"url":"https://api.acme.test"}],
+          "paths":{"/me":{"get":{"summary":"me","responses":{"200":{"description":"ok"}}}}}}`})
+
+	mcpURL := ts.URL + "/mcp/" + slug
+	listBody := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
+	rpc := func(authz string) *http.Response {
+		req, _ := http.NewRequest("POST", mcpURL, bytes.NewReader([]byte(listBody)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if authz != "" {
+			req.Header.Set("Authorization", "Bearer "+authz)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("mcp rpc: %v", err)
+		}
+		return resp
+	}
+
+	// 1. No token → 401 with a resource_metadata challenge.
+	resp := rpc("")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("no-token status = %d, want 401", resp.StatusCode)
+	}
+	wwwAuth := resp.Header.Get("WWW-Authenticate")
+	resp.Body.Close()
+	if !strings.Contains(wwwAuth, "resource_metadata=") {
+		t.Fatalf("WWW-Authenticate missing resource_metadata: %q", wwwAuth)
+	}
+
+	// 2. Protected-resource metadata advertises the authorization server.
+	metaResp, err := http.Get(ts.URL + "/.well-known/oauth-protected-resource/mcp/" + slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta struct {
+		Resource             string   `json:"resource"`
+		AuthorizationServers []string `json:"authorization_servers"`
+	}
+	_ = json.NewDecoder(metaResp.Body).Decode(&meta)
+	metaResp.Body.Close()
+	if len(meta.AuthorizationServers) != 1 || meta.AuthorizationServers[0] != as.srv.URL {
+		t.Fatalf("authorization_servers = %v, want [%s]", meta.AuthorizationServers, as.srv.URL)
+	}
+
+	// 3. Valid OAuth token → 200.
+	resp = rpc(as.sign(t, audience))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("valid-token status = %d, want 200", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	// 4. Wrong-audience token → 401.
+	resp = rpc(as.sign(t, "https://someone-else.test"))
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("bad-audience status = %d, want 401", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	// 5. Garbage bearer → 401.
+	resp = rpc("not-a-real-token")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("garbage-token status = %d, want 401", resp.StatusCode)
+	}
+	resp.Body.Close()
 }

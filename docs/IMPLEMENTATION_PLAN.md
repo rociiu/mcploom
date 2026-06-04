@@ -253,8 +253,15 @@ real-world user-facing APIs. Gaps, by tier:
   breaking. Agents amplify upstream flakiness.
 
 ### Tier 2 — MCP protocol depth & client compatibility
-- **G4 · MCP-native auth (OAuth 2.1 protected-resource).** Clients increasingly
-  expect it; static endpoint keys work but aren't drop-in for all clients.
+- **G4 · MCP-native auth (OAuth 2.1 protected-resource). ✅ DONE.** When
+  `MCPLOOM_MCP_OAUTH_ISSUER` is set, `/mcp/:slug` becomes an RFC 9728 protected
+  resource: `internal/mcpauth` validates Bearer JWTs against the external
+  authorization server's JWKS (signature/iss/aud/exp; symmetric+none rejected;
+  JWKS cached + rotation-aware), 401s carry a `resource_metadata` challenge, and
+  `/.well-known/oauth-protected-resource/mcp/:slug` advertises the AS. Static
+  endpoint keys still work side by side. Covered by the `mcpauth` unit tests +
+  `TestMCPProtectedResourceOAuth`. (MCPLoom is a resource server, not itself an
+  authorization server — issuing tokens would be a separate, larger effort.)
 - **G5 · Resources & prompts.** Server advertises **tools only**; MCP resources
   (read-only data) and prompt templates aren't exposed — it's a partial MCP server.
 - **G6 · Structured tool output.** Results are returned as JSON-encoded **text**;
