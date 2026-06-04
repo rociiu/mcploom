@@ -33,9 +33,13 @@ MCPLoom is a single Go process that exposes two HTTP surfaces:
 | `connector` | `Parser` interface + `ToolBlueprint`/`Spec` + registry | `domain` |
 | `openapi` | OpenAPI/Swagger parser + tool generation | `connector`, `domain` |
 | `graphql` | GraphQL SDL parser → tools (proves the connector seam) | `connector`, `domain` |
-| `auth` | Outbound auth strategy providers | `domain` |
+| `auth` | Outbound auth strategy providers (6, incl. OAuth2 authorization-code) | `domain` |
 | `secrets` | AES-256-GCM encrypt/decrypt | stdlib |
-| `mcp` | Executor (tool→HTTP) + multi-tenant runtime | `auth`, `domain`, mcp-go |
+| `mcp` | Executor (tool→HTTP) + multi-tenant runtime (tools, resources, prompts) | `auth`, `domain`, mcp-go |
+| `mcpauth` | OAuth 2.1 access-token (JWT/JWKS) verification for the MCP endpoint | `domain`, golang-jwt |
+| `ratelimit` | Token-bucket limiter (Redis-backed, in-memory fallback) | stdlib, go-redis |
+| `safehttp` | SSRF-guarded HTTP client (blocks private/loopback/metadata IPs) | stdlib |
+| `observability` | Prometheus metrics + optional OpenTelemetry tracing | stdlib, otel |
 | `store` | Postgres persistence; implements `mcp.ToolSource` | everything above |
 | `config` | Env configuration | stdlib |
 | `server` | Gin handlers + middleware | everything |
@@ -60,8 +64,10 @@ interface (see [ROADMAP.md](../ROADMAP.md)).
 
 ### Strategy-pattern auth
 `auth.AuthProvider.Apply(ctx, *http.Request)` mutates the outbound request.
-OAuth2 client-credentials fetches and caches tokens; static strategies just set
-headers/query. The executor is agnostic to which one it holds.
+OAuth2 client-credentials fetches and caches a service token; OAuth2
+authorization-code uses the per-user token (keyed by the caller's identity in
+ctx, stored encrypted and refreshed); static strategies just set headers/query.
+The executor is agnostic to which one it holds.
 
 Built providers are cached per integration in `store` (keyed by the auth
 profile's `updated_at`), so a provider — and its token cache — is reused across
@@ -77,8 +83,11 @@ filter, so cross-tenant access is structurally hard, not just discouraged.
 ## Request lifecycle: an MCP tool call
 
 1. Agent `POST /mcp/acme-inc-ab12` with a `tools/call` JSON-RPC request.
-2. `handleMCP` resolves the slug → workspace, checks the endpoint is enabled.
-3. `Runtime.HandlerFor` returns the cached `mcp-go` server (building if needed).
+2. `handleMCP` resolves the slug → workspace, checks the endpoint is enabled, and
+   authorizes the caller (per-endpoint API key, or an OAuth 2.1 Bearer JWT
+   verified by `mcpauth` when an issuer is configured).
+3. `Runtime.HandlerFor` returns the cached `mcp-go` server (building if needed),
+   which advertises the workspace's tools, resources, and prompts.
 4. The tool handler calls `store.ResolveExecution` → base URL + decrypted auth provider.
 5. `Executor.Execute` builds the URL (path/query substitution), JSON body,
    injects auth, performs the call, captures latency.

@@ -88,7 +88,7 @@ func currentUser(c *gin.Context) uuid.UUID {
 }
 
 // ctxRole is the gin context key for the authenticated member's role.
-const ctxRole = "conduit_role"
+const ctxRole = "mcploom_role"
 
 // requireWorkspace is middleware that enforces multi-tenant boundaries: it
 // parses :workspaceID, verifies the authenticated user is a member, and records

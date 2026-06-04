@@ -70,7 +70,7 @@ internal/
   domain/         entities; depends on NOTHING else. Start here to understand the model.
   connector/      Parser interface + ToolBlueprint/Spec + Registry (the extension seam)
   openapi/        OpenAPI 3.x / Swagger 2.0 parser + tool naming (implements connector.Parser)
-  auth/           AuthProvider strategy + 5 providers (outbound auth for upstream APIs)
+  auth/           AuthProvider strategy + 6 providers (outbound auth for upstream APIs)
   secrets/        AES-256-GCM Cipher
   mcp/            executor.go (tool→HTTP) + runtime.go (multi-tenant mcp-go servers)
   store/          Postgres (pgx) persistence; implements mcp.ToolSource; migrate.go

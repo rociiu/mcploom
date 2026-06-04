@@ -232,7 +232,7 @@ no managed or paid edition; the bar is "good enough to self-host and run in
 production," not "commercially competitive SaaS."
 
 **Verdict.** What exists is a credible **OSS v1**: REST + GraphQL → MCP,
-multi-tenant runtime, 5 outbound auth strategies, encrypted secrets, RBAC/teams,
+multi-tenant runtime, 6 outbound auth strategies, encrypted secrets, RBAC/teams,
 rate limiting, SSRF guard, per-endpoint keys, OAuth 2.1 protected resource,
 analytics, audit log, metrics. That's enough to self-host and to wrap
 **service-to-service** APIs. The gaps below are about wrapping more real-world
@@ -269,11 +269,12 @@ user-facing APIs well and rounding out self-hosted ops. By tier:
   endpoint keys still work side by side. Covered by the `mcpauth` unit tests +
   `TestMCPProtectedResourceOAuth`. (MCPLoom is a resource server, not itself an
   authorization server — issuing tokens would be a separate, larger effort.)
-- **G5 · Resources & prompts.** Server advertises **tools only**; MCP resources
-  (read-only data) and prompt templates aren't exposed — it's a partial MCP server.
-- **G6 · Structured tool output.** Results are returned as JSON-encoded **text**;
-  no output schema / structured content / `isError` semantics, and no
-  `tools/list` pagination for large tool sets.
+- **G5 · Resources & prompts. ✅ DONE.** The MCP server now advertises resources
+  (read-only data) and prompt templates alongside tools — full CRUD endpoints,
+  `resources/list|read` and `prompts/list|get` over MCP (with `{{.var}}`
+  rendering), backed by the `resources`/`prompts` tables (migration 9).
+- **G6 · Structured tool output. ✅ DONE.** Tools carry an output schema; the
+  runtime returns structured content and honors `isError` semantics.
 
 ### Tier 3 — self-hosted org & access management (optional)
 - **G8 · SSO/OIDC** dashboard login and org → multi-workspace hierarchy, useful

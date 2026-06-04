@@ -7,7 +7,7 @@ const features = [
   { icon: Plug, title: "OpenAPI import", body: "OpenAPI 3.x and Swagger 2.0 via file, paste, or URL." },
   { icon: Zap, title: "Auto tool generation", body: "GET /users becomes get_users with full schemas." },
   { icon: Boxes, title: "Dynamic MCP runtime", body: "One multi-tenant runtime. No servers to deploy." },
-  { icon: KeyRound, title: "5 auth strategies", body: "API key, Bearer, Basic, OAuth2, custom headers." },
+  { icon: KeyRound, title: "6 auth strategies", body: "API key, Bearer, Basic, OAuth2 (service + per-user), custom headers." },
   { icon: ShieldCheck, title: "Encrypted at rest", body: "AES-256-GCM. Secrets never reach the browser." },
   { icon: Activity, title: "Built-in analytics", body: "Requests, success rate, latency, top tools." },
 ];

@@ -31,14 +31,23 @@ workspace, so there is no per-customer MCP server to deploy.
 
 ## Features
 
-- **OpenAPI import** — OpenAPI 3.x and Swagger 2.0, via file upload, paste, or URL.
+- **OpenAPI & GraphQL import** — OpenAPI 3.x / Swagger 2.0 (file, paste, or URL)
+  and GraphQL SDL, via a pluggable source-connector seam.
 - **Automatic tool generation** — `GET /users` → `get_users`, with input/output schemas.
 - **Dynamic multi-tenant runtime** — tool calls are translated to authenticated REST calls at request time.
-- **Auth providers** — API key, Bearer, Basic, OAuth2 client credentials, custom headers.
+- **Auth providers** — API key, Bearer, Basic, OAuth2 client-credentials, OAuth2
+  authorization-code (per-user, PKCE + refresh), custom headers.
 - **Secrets encrypted at rest** — AES-256-GCM; secrets never reach the frontend.
-- **Tool management** — enable/disable, rename, edit descriptions, preview schemas.
+- **Tool curation** — enable/disable, rename, tags/tool-sets, response shaping,
+  per-tool retries; structured output schemas.
+- **MCP resources & prompts** — expose read-only data and prompt templates, not
+  just tools.
+- **MCP endpoint auth** — per-endpoint API keys, or OAuth 2.1 protected-resource
+  (RFC 9728) validating JWTs from an external authorization server.
+- **Spec lifecycle** — drift detection and re-sync that preserves your curation.
 - **API testing & Playground** — run tools and inspect request/response/headers/status/latency.
-- **Analytics** — requests/day, success rate, latency, most-used tools.
+- **Analytics & audit log** — requests/day, success rate, latency, top tools,
+  per-key usage; full audit trail.
 - **Multi-tenant security** — every query is workspace-scoped; cross-tenant access is blocked.
 
 ## Quickstart
