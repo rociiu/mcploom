@@ -1,0 +1,3 @@
+-- 000007 made no schema change (auth-code state lives in config_encrypted JSON),
+-- so there is nothing to roll back. This file exists to keep up/down migrations
+-- paired for the golang-migrate CLI.
