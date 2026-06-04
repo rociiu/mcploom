@@ -188,6 +188,14 @@ func (s *Server) routes() {
 		ws.GET("/analytics/top-tools", s.handleTopTools)
 
 		ws.GET("/audit-logs", s.handleListAuditLogs)
+
+		ws.GET("/resources", s.handleListResources)
+		ws.POST("/resources", s.handleCreateResource)
+		ws.DELETE("/resources/:resourceID", s.handleDeleteResource)
+
+		ws.GET("/prompts", s.handleListPrompts)
+		ws.POST("/prompts", s.handleCreatePrompt)
+		ws.DELETE("/prompts/:promptID", s.handleDeletePrompt)
 	}
 }
 

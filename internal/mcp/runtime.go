@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,9 +16,9 @@ import (
 )
 
 // ToolSource provides the runtime with everything it needs to advertise and
-// execute a workspace's tools. It is the single boundary between the MCP
-// runtime and persistence/secrets, which keeps the runtime testable and
-// enforces that every lookup is workspace-scoped.
+// execute a workspace's tools, resources, and prompts. It is the single
+// boundary between the MCP runtime and persistence/secrets, which keeps the
+// runtime testable and enforces that every lookup is workspace-scoped.
 type ToolSource interface {
 	// ListEnabledTools returns the enabled tools for a workspace.
 	ListEnabledTools(ctx context.Context, workspaceID uuid.UUID) ([]domain.Tool, error)
@@ -25,6 +26,10 @@ type ToolSource interface {
 	// provider for a tool. Implementations are responsible for decrypting the
 	// auth profile; the runtime never sees secrets at rest.
 	ResolveExecution(ctx context.Context, tool domain.Tool) (baseURL string, provider auth.AuthProvider, err error)
+	// ListResources returns all resources for a workspace.
+	ListResources(ctx context.Context, workspaceID uuid.UUID) ([]domain.Resource, error)
+	// ListPrompts returns all prompts for a workspace.
+	ListPrompts(ctx context.Context, workspaceID uuid.UUID) ([]domain.Prompt, error)
 	// RecordInvocation persists analytics for a completed call (best-effort;
 	// errors are ignored by the runtime).
 	RecordInvocation(ctx context.Context, inv domain.ToolInvocation)
@@ -95,7 +100,8 @@ func (rt *Runtime) HandlerFor(ctx context.Context, workspaceID uuid.UUID) (*serv
 	return h, nil
 }
 
-// build constructs a fresh mcp-go server for a workspace's enabled tools.
+// build constructs a fresh mcp-go server for a workspace's enabled tools,
+// resources, and prompts.
 func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.StreamableHTTPServer, error) {
 	tools, err := rt.source.ListEnabledTools(ctx, workspaceID)
 	if err != nil {
@@ -104,6 +110,8 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 
 	srv := server.NewMCPServer(rt.name, rt.ver,
 		server.WithToolCapabilities(true),
+		server.WithResourceCapabilities(false, false),
+		server.WithPromptCapabilities(false),
 		server.WithRecovery(),
 		server.WithPaginationLimit(100),
 	)
@@ -121,8 +129,38 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 		}
 	}
 
-	// Stateless mode: each HTTP request is self-contained, which is what we
-	// want for a horizontally-scalable, multi-tenant gateway.
+	resources, err := rt.source.ListResources(ctx, workspaceID)
+	if err == nil {
+		for _, r := range resources {
+			mcpRes := gomcp.NewResource(r.URI, r.Name,
+				gomcp.WithResourceDescription(r.Description),
+				gomcp.WithMIMEType(r.MIMEType),
+			)
+			srv.AddResource(mcpRes, rt.makeResourceHandler(workspaceID, r))
+		}
+	}
+
+	prompts, err := rt.source.ListPrompts(ctx, workspaceID)
+	if err == nil {
+		for _, p := range prompts {
+			opts := []gomcp.PromptOption{gomcp.WithPromptDescription(p.Description)}
+			if p.ArgsSchema != nil && len(p.ArgsSchema) > 0 {
+				var args []gomcp.PromptArgument
+				if err := json.Unmarshal(p.ArgsSchema, &args); err == nil {
+					for _, arg := range args {
+						argOpts := []gomcp.ArgumentOption{gomcp.ArgumentDescription(arg.Description)}
+						if arg.Required {
+							argOpts = append(argOpts, gomcp.RequiredArgument())
+						}
+						opts = append(opts, gomcp.WithArgument(arg.Name, argOpts...))
+					}
+				}
+			}
+			mcpPrompt := gomcp.NewPrompt(p.Name, opts...)
+			srv.AddPrompt(mcpPrompt, rt.makePromptHandler(workspaceID, p))
+		}
+	}
+
 	return server.NewStreamableHTTPServer(srv, server.WithStateLess(true)), nil
 }
 
@@ -191,4 +229,48 @@ func (rt *Runtime) recordToolMetric(success bool) {
 	if rt.metrics != nil {
 		rt.metrics.RecordToolInvocation(success)
 	}
+}
+
+// makeResourceHandler returns a resource handler that serves static content.
+func (rt *Runtime) makeResourceHandler(wsID uuid.UUID, r domain.Resource) server.ResourceHandlerFunc {
+	return func(ctx context.Context, request gomcp.ReadResourceRequest) ([]gomcp.ResourceContents, error) {
+		if r.Content != nil {
+			text := string(r.Content)
+			return []gomcp.ResourceContents{gomcp.TextResourceContents{
+				URI:      r.URI,
+				MIMEType: r.MIMEType,
+				Text:     text,
+			}}, nil
+		}
+		return nil, fmt.Errorf("resource %q has no static content", r.URI)
+	}
+}
+
+// makePromptHandler returns a prompt handler that renders variable substitution.
+func (rt *Runtime) makePromptHandler(wsID uuid.UUID, p domain.Prompt) server.PromptHandlerFunc {
+	return func(ctx context.Context, request gomcp.GetPromptRequest) (*gomcp.GetPromptResult, error) {
+		args := request.Params.Arguments
+		rendered := make([]gomcp.PromptMessage, 0, len(p.Messages))
+		for _, msg := range p.Messages {
+			text := substituteTemplate(msg.Content.Text, args)
+			role := gomcp.RoleUser
+			if msg.Role == domain.PromptRoleAssistant {
+				role = gomcp.RoleAssistant
+			}
+			rendered = append(rendered, gomcp.PromptMessage{
+				Role:    role,
+				Content: gomcp.TextContent{Text: text},
+			})
+		}
+		return gomcp.NewGetPromptResult(p.Description, rendered), nil
+	}
+}
+
+// substituteTemplate renders {{.key}} placeholders in text using string args.
+func substituteTemplate(text string, args map[string]string) string {
+	for k, v := range args {
+		placeholder := "{{." + k + "}}"
+		text = strings.ReplaceAll(text, placeholder, v)
+	}
+	return text
 }

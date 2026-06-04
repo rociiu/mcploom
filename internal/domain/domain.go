@@ -238,6 +238,63 @@ type RetryConfig struct {
 	InitialDelayMs int `json:"initial_delay_ms,omitempty"`
 }
 
+// Resource is a named, URI-addressable piece of read-only data exposed to MCP
+// clients. Agents can read it with the resources/read MCP method.
+type Resource struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	// URI is the addressable URI for this resource, e.g. "mcploom://users/list".
+	URI      string `json:"uri"`
+	MIMEType string `json:"mime_type,omitempty"`
+	// ArgsSchema describes the input parameters for this resource (for
+	// templated/dynamic resources). nil means no arguments required.
+	ArgsSchema json.RawMessage `json:"args_schema,omitempty"`
+	// Content holds the static content of the resource. For dynamic resources
+	// the handler fetches/upstreams at call time; Content is nil in that case.
+	Content   json.RawMessage `json:"content,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
+}
+
+// Prompt is a named prompt template exposed to MCP clients. Agents can call
+// prompts/get to retrieve rendered messages with arguments substituted.
+type Prompt struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	// Messages is the prompt template. Each message may contain variable
+	// placeholders (e.g. {{.workspace_name}}) rendered at get-prompt time.
+	Messages   []PromptMessage `json:"messages"`
+	ArgsSchema json.RawMessage `json:"args_schema,omitempty"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+// PromptMessage is a single message in a prompt template.
+type PromptMessage struct {
+	Role    PromptRole `json:"role"`
+	Content Content    `json:"content"`
+}
+
+// Content is a tagged union of TextContent, ImageContent, AudioContent, or
+// EmbeddedResource — represented here as ajson.RawMessage for simplicity.
+type Content struct {
+	Text  string `json:"text,omitempty"`
+	Image string `json:"image,omitempty"`
+}
+
+// PromptRole is the sender of a prompt message (user/assistant/system).
+type PromptRole string
+
+const (
+	PromptRoleUser      PromptRole = "user"
+	PromptRoleAssistant PromptRole = "assistant"
+	PromptRoleSystem    PromptRole = "system"
+)
+
 // AuditLog records security-relevant events within a workspace.
 type AuditLog struct {
 	ID          uuid.UUID       `json:"id"`
