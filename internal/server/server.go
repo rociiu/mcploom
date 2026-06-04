@@ -276,8 +276,12 @@ func badRequest(c *gin.Context, msg string) {
 	c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": msg})
 }
 
+// serverError logs the underlying error server-side and returns a generic 500 to
+// the client, so internal details (SQL text, paths) never leak in responses.
 func serverError(c *gin.Context, err error) {
-	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	slog.Error("request failed",
+		"method", c.Request.Method, "path", c.FullPath(), "error", err)
+	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 }
 
 func notFound(c *gin.Context, msg string) {

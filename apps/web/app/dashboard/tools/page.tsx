@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { ChevronDown, ChevronRight, Trash2, Tag, Settings2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Trash2, Settings2 } from "lucide-react";
 import { toolApi, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
