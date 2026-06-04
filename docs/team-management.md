@@ -48,7 +48,9 @@ DELETE /api/v1/workspaces/{workspaceID}/members/{userID}
 A member may remove themselves (leave). Removing or demoting the last owner is
 rejected.
 
-## Managed-edition note
+## Email delivery
 
-There is currently no email delivery; a managed edition would add transactional
-email for invitations. The token/accept flow is unchanged either way.
+MCPLoom does not send email itself — invitations surface their accept token/link
+in the dashboard for you to share. A self-hosted deployment can wire its own
+SMTP/transactional-email provider on top; the token/accept flow is unchanged
+either way.

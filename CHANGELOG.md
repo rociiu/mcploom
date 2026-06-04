@@ -11,7 +11,13 @@ semantic versioning once it reaches 1.0.
   generation and verb-based naming.
 - Dynamic, multi-tenant MCP runtime; one process serves every workspace.
 - Outbound auth providers: API key, Bearer, Basic, OAuth2 client-credentials,
-  custom headers. Secrets encrypted at rest (AES-256-GCM).
+  OAuth2 authorization-code (per-user, PKCE + token refresh), custom headers.
+  Secrets encrypted at rest (AES-256-GCM).
+- MCP endpoint can act as an OAuth 2.1 protected resource (RFC 9728): validates
+  Bearer JWTs against an external authorization server and advertises
+  protected-resource metadata, alongside static endpoint keys.
+- Spec lifecycle: on-demand drift detection (`spec/diff`) and re-sync
+  (`spec/resync`) that preserves per-tool curation.
 - Tool management, API testing ("Run Tool"), and an MCP Playground with
   schema-driven argument forms.
 - Analytics (requests, success rate, latency, top tools) and an audit log.
@@ -23,7 +29,16 @@ semantic versioning once it reaches 1.0.
 - Prometheus metrics at `/metrics` and optional OpenTelemetry tracing.
 - Docker-first local development; CI (gofmt/vet/test + frontend typecheck/test/build).
 
+### Changed
+- Repositioned as a **fully open-source, self-hosted** service (MIT) with no
+  managed or paid edition. Removed the `/pricing` page and pricing/waitlist
+  references; marketing and docs now reflect self-hosting only.
+
 ### Fixed
+- Tool-curation migration created a GIN index on a `uuid` column (rejected by
+  Postgres), which blocked the schema from applying; and the tools query failed
+  to scan a NULL `tool_set`. Both fixed so a clean checkout migrates and the
+  integration suite passes.
 - Outbound auth providers are now cached per integration, so OAuth2
   client-credentials tokens are reused across calls instead of re-fetched on
   every invocation.

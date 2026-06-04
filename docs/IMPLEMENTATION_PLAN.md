@@ -70,8 +70,9 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 ### B3. SSRF guard for spec fetch · **S** · ✅ DONE
 - In `handlers_integrations.fetchSpec`, resolve the host and reject
   private/loopback/link-local/metadata ranges (169.254.0.0/16, 10/8, etc.).
-  Add an optional allowlist for the managed edition. Apply the same policy to
-  the executor behind a config flag.
+  Add an optional allowlist (`MCPLOOM_SSRF_ALLOW_HOSTS`) for operators who need
+  to reach specific internal hosts. Apply the same policy to the executor behind
+  a config flag.
 - **Acceptance:** fetching `http://169.254.169.254/...` is rejected; test covers
   the IP classifier.
 
@@ -101,8 +102,9 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ## Milestone D — Frontend completeness & polish
 
-- **D1 · S · ✅ DONE** — Real `/pricing` and `/docs` routes (shared marketing
-  header/footer; `/docs` is a hub linking to the repo docs).
+- **D1 · S · ✅ DONE** — Marketing `/docs` route (shared marketing header/footer;
+  `/docs` is a hub linking to the repo docs). (A `/pricing` route was added then
+  later removed — MCPLoom is fully open-source self-hosted with no paid tiers.)
 - **D2 · M · ✅ DONE** — Vitest + React Testing Library: tests for `lib/api.ts`
   (success / ApiError / auth header) and `SchemaForm` (typed values, required,
   empty); `npm test` wired into CI.
@@ -211,8 +213,9 @@ prioritized. Nothing here is a regression; these are gaps/hardening.
 
 ### P3 — future features (roadmap)
 - Per-tool rate limiting & response transformation/field filtering; Webhook →
-  MCP; gRPC/SOAP connectors; master-key rotation tooling; managed-edition
-  billing/SSO.
+  MCP; gRPC/SOAP connectors; master-key rotation tooling; SSO/OIDC dashboard
+  login. (All shipped in the single self-hosted codebase — MCPLoom has no
+  managed/paid edition.)
 
 **Remaining:** F8 (analytics chart — already works; just needs confirmation it
 was in scope) and web ESLint (rounds out F4). Then the P3 roadmap features.
@@ -221,15 +224,19 @@ was in scope) and web ESLint (rounds out F4). Then the P3 roadmap features.
 
 ## Product / feature-completeness audit (2026-06-04)
 
-Question: are the current features enough for this category of SaaS (REST/GraphQL
-→ hosted MCP gateway)?
+Question: are the current features enough for a self-hosted REST/GraphQL → MCP
+gateway that teams can run in production?
 
-**Verdict.** What exists is a credible **OSS v1 / developer preview**: REST +
-GraphQL → MCP, multi-tenant runtime, 5 outbound auth strategies, encrypted
-secrets, RBAC/teams, rate limiting, SSRF guard, per-endpoint keys, analytics,
-audit log, metrics. That's enough to self-host and to wrap **service-to-service**
-APIs. It is **not yet enough** to be a competitive *managed* SaaS or to wrap many
-real-world user-facing APIs. Gaps, by tier:
+**Goal.** MCPLoom is a **fully open-source, self-hosted** service (MIT). There is
+no managed or paid edition; the bar is "good enough to self-host and run in
+production," not "commercially competitive SaaS."
+
+**Verdict.** What exists is a credible **OSS v1**: REST + GraphQL → MCP,
+multi-tenant runtime, 5 outbound auth strategies, encrypted secrets, RBAC/teams,
+rate limiting, SSRF guard, per-endpoint keys, OAuth 2.1 protected resource,
+analytics, audit log, metrics. That's enough to self-host and to wrap
+**service-to-service** APIs. The gaps below are about wrapping more real-world
+user-facing APIs well and rounding out self-hosted ops. By tier:
 
 ### Tier 1 — needed to work well on real APIs
 - **G1 · Delegated / per-user auth. ✅ DONE.** `oauth2_authorization_code` is now
@@ -268,12 +275,13 @@ real-world user-facing APIs. Gaps, by tier:
   no output schema / structured content / `isError` semantics, and no
   `tools/list` pagination for large tool sets.
 
-### Tier 3 — managed-SaaS commercialization (for the hosted edition)
-- **G7 · Billing + metering + plans + quotas** (per-workspace/per-key call caps,
-  overage). Required for a paid edition; none exists.
-- **G8 · SSO/SAML/OIDC** dashboard login, SCIM, org→multi-workspace hierarchy
-  (enterprise table stakes).
-- **G9 · Usage analytics per key/tool**, exportable, with error-spike alerting.
+### Tier 3 — self-hosted org & access management (optional)
+- **G8 · SSO/OIDC** dashboard login and org → multi-workspace hierarchy, useful
+  for larger self-hosted teams. (SCIM optional.)
+- **G9 · Usage analytics per key/tool. ✅ DONE (core).** Key-scoped and per-tool
+  usage queries + endpoints and error-spike alert checks shipped; exportable
+  reports remain a nice-to-have.
+- *(Dropped: billing/metering/plans/quotas — MCPLoom is not a paid product.)*
 
 ### Tier 4 — lifecycle & ops
 - **G10 · Spec lifecycle. ✅ DONE (core).** On-demand drift detection + re-sync:
@@ -291,11 +299,10 @@ real-world user-facing APIs. Gaps, by tier:
   export/delete (GDPR), Helm chart / k8s manifests, audit-log export & retention.
 
 **Recommended focus to reach "enough":**
-- *Credible OSS 1.0:* **G2** (tool curation) + **G3** (resilience) + **G1**
-  (authorization-code auth) + **G6** (structured output). These make it genuinely
-  good at the core job.
-- *Managed SaaS:* add **G7** (billing/quotas) + **G8** (SSO) + **G9** (per-key
-  usage) on top.
+- *Core job (mostly done):* **G1** (authorization-code auth), **G2** (tool
+  curation), **G3** (resilience), **G6** (structured output) — all shipped.
+- *Self-hosted ops & teams:* **G11** (backups, key rotation, GDPR export, Helm)
+  and optionally **G8** (SSO/OIDC + orgs) round out a production self-host.
 
 ---
 

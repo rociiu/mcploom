@@ -20,18 +20,19 @@ export default function Home() {
       <section className="bg-grid">
         <div className="mx-auto max-w-3xl px-6 py-24 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs text-[var(--color-muted-fg)]">
-            Open source · MIT licensed
+            Open source · Self-hosted · MIT licensed
           </span>
           <h1 className="mt-6 text-balance text-5xl font-bold tracking-tight sm:text-6xl">
-            Turn any REST API into a hosted MCP server
+            Turn any REST API into an MCP server you host
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-lg text-[var(--color-muted-fg)]">
-            Upload an OpenAPI spec, configure auth, and instantly get an MCP endpoint
-            your AI agents can call. No code. No server to run.
+            Upload an OpenAPI spec, configure auth, and get an MCP endpoint your AI
+            agents can call. No code, and one service hosts every API&apos;s endpoint.
+            Run it entirely on your own infrastructure.
           </p>
           <div className="mt-8 flex items-center justify-center gap-3">
-            <Link href="/register"><Button size="lg">Start free <ArrowRight className="h-4 w-4" /></Button></Link>
-            <a href="https://github.com/mcploom/mcploom"><Button size="lg" variant="outline">Star on GitHub</Button></a>
+            <a href="https://github.com/mcploom/mcploom"><Button size="lg">Deploy with Docker <ArrowRight className="h-4 w-4" /></Button></a>
+            <Link href="/docs"><Button size="lg" variant="outline">Read the docs</Button></Link>
           </div>
 
           <div className="mx-auto mt-14 max-w-lg rounded-[var(--radius)] border bg-[var(--color-card)] p-4 text-left font-mono text-sm shadow-sm">
@@ -57,15 +58,16 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="pricing" className="mx-auto max-w-3xl px-6 py-20 text-center">
-        <h2 className="text-3xl font-bold tracking-tight">Open-source and free to self-host</h2>
+      <section id="self-host" className="mx-auto max-w-3xl px-6 py-20 text-center">
+        <h2 className="text-3xl font-bold tracking-tight">Free and fully self-hosted</h2>
         <p className="mx-auto mt-4 max-w-xl text-[var(--color-muted-fg)]">
-          Run the full platform yourself under the MIT license, or join the waitlist
-          for the managed edition.
+          The entire platform is MIT licensed — no paid tiers, no feature flags, no
+          managed lock-in. Run it on your own infrastructure with one Docker Compose
+          command, and your data never leaves your servers.
         </p>
         <div className="mt-8 flex items-center justify-center gap-3">
-          <Link href="/pricing"><Button size="lg">See pricing <ArrowRight className="h-4 w-4" /></Button></Link>
-          <Link href="/docs"><Button size="lg" variant="outline">Read the docs</Button></Link>
+          <a href="https://github.com/mcploom/mcploom"><Button size="lg">Get the source <ArrowRight className="h-4 w-4" /></Button></a>
+          <Link href="/docs"><Button size="lg" variant="outline">Installation guide</Button></Link>
         </div>
       </section>
 

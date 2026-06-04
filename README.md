@@ -2,7 +2,7 @@
 
 # MCPLoom
 
-**Turn any REST API into a hosted MCP server — no code, no separate server to run.**
+**Turn any REST API into an MCP server you host — no code, one service for every API.**
 
 Upload an OpenAPI spec, configure auth, and get a live Model Context Protocol
 endpoint that Claude, Cursor, Codex, and other agents can use immediately.
@@ -23,9 +23,11 @@ endpoint that Claude, Cursor, Codex, and other agents can use immediately.
                  (you are here)
 ```
 
-MCPLoom is an open-source SaaS in the spirit of Supabase, Appwrite, and Dokploy:
-run it yourself (OSS edition) or use the managed edition. A **single** MCPLoom
-process serves every workspace — there is no per-customer MCP server to deploy.
+MCPLoom is a fully open-source, self-hosted platform in the spirit of the
+self-hosted editions of Supabase, Appwrite, and Dokploy. You run it on your own
+infrastructure under the MIT license — there is no managed or paid edition, and
+your data never leaves your servers. A **single** MCPLoom process serves every
+workspace, so there is no per-customer MCP server to deploy.
 
 ## Features
 

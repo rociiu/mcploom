@@ -1,5 +1,9 @@
 # MCPLoom Roadmap
 
+MCPLoom is a **fully open-source, self-hosted** service (MIT). There is no
+managed or paid edition on the roadmap — every feature below ships in the one
+codebase you run yourself.
+
 This roadmap is directional, not a commitment. The guiding principle: **adding a
 new upstream source type should never require refactoring storage, the MCP
 runtime, or the dashboard.** That is enforced by the `connector.Parser`
@@ -42,12 +46,13 @@ interface — every source type translates its native description into the same
 - [ ] **gRPC → MCP** — parse `.proto`/reflection; RPCs become tools.
 - [ ] **SOAP → MCP** — parse WSDL; operations become tools.
 - [ ] **Database → MCP** — curated SQL queries / views exposed as read tools.
-- [ ] Team management & RBAC (invite members, roles beyond owner)
-- [ ] Managed SaaS edition (billing, usage metering, org hierarchy)
 - [x] Spec lifecycle: drift detection (`spec/diff`) + on-demand re-sync
       (`spec/resync`) that preserves per-tool curation
 - [ ] Tool versioning & change review before publish (history + scheduled re-sync)
-- [ ] OpenTelemetry tracing across the gateway
+- [ ] SSO/OIDC dashboard login + multi-workspace organizations (self-hosted)
+- [x] OpenTelemetry tracing across the gateway (optional OTLP exporter)
+- [ ] Ops: automated backups, master-key rotation, GDPR data export/delete,
+      Helm chart / k8s manifests
 
 ## How source connectors plug in
 
