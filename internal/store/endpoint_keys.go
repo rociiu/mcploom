@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -109,14 +110,20 @@ func (s *Store) HasActiveEndpointKeys(ctx context.Context, workspaceID uuid.UUID
 }
 
 // ValidateEndpointKey reports whether plain matches an active key for the
-// workspace, bumping its last_used_at as a side effect.
-func (s *Store) ValidateEndpointKey(ctx context.Context, workspaceID uuid.UUID, plain string) (bool, error) {
-	tag, err := s.pool.Exec(ctx,
+// workspace, bumping its last_used_at as a side effect. Returns the matched
+// key's ID on success.
+func (s *Store) ValidateEndpointKey(ctx context.Context, workspaceID uuid.UUID, plain string) (uuid.UUID, error) {
+	var keyID uuid.UUID
+	err := s.pool.QueryRow(ctx,
 		`UPDATE mcp_endpoint_keys SET last_used_at = now()
-		 WHERE workspace_id = $1 AND key_hash = $2 AND revoked_at IS NULL`,
-		workspaceID, hashKey(plain))
-	if err != nil {
-		return false, fmt.Errorf("store: validate endpoint key: %w", err)
+		 WHERE workspace_id = $1 AND key_hash = $2 AND revoked_at IS NULL
+		 RETURNING id`,
+		workspaceID, hashKey(plain)).Scan(&keyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, nil
 	}
-	return tag.RowsAffected() > 0, nil
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("store: validate endpoint key: %w", err)
+	}
+	return keyID, nil
 }

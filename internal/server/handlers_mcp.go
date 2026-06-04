@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/mcploom/mcploom/internal/store"
 )
 
@@ -40,9 +41,11 @@ func (s *Server) handleMCP(c *gin.Context) {
 
 	// Per-endpoint API-key authentication (open mode when the workspace has no
 	// keys and MCPLOOM_MCP_REQUIRE_AUTH is false). Writes 401 and aborts on
-	// failure.
-	if !s.authorizeMCP(c, ws.ID) {
+	// failure. keyID is stored in context for use in analytics.
+	if ok, keyID := s.authorizeMCP(c, ws.ID); !ok {
 		return
+	} else if keyID != uuid.Nil {
+		c.Set("keyID", keyID)
 	}
 
 	handler, err := s.runtime.HandlerFor(c.Request.Context(), ws.ID)

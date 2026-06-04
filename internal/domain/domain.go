@@ -202,6 +202,7 @@ const (
 type ToolInvocation struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
+	KeyID       uuid.UUID `json:"key_id,omitempty"`
 	ToolID      uuid.UUID `json:"tool_id"`
 	ToolName    string    `json:"tool_name"`
 	StatusCode  int       `json:"status_code"`
@@ -209,6 +210,38 @@ type ToolInvocation struct {
 	LatencyMS   int64     `json:"latency_ms"`
 	Error       string    `json:"error,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
+}
+
+// AlertConfig defines thresholds for error-spike alerting.
+type AlertConfig struct {
+	// ErrorRateThreshold is the fraction of errors (e.g. 0.1 = 10% errors) in a
+	// sliding window that triggers an alert.
+	ErrorRateThreshold float64 `json:"error_rate_threshold,omitempty"`
+	// MinRequests is the minimum number of requests in a window before alerting.
+	MinRequests int `json:"min_requests,omitempty"`
+	// WindowSeconds is the sliding window duration in seconds.
+	WindowSeconds int `json:"window_seconds,omitempty"`
+}
+
+// Alert records a triggered alert for a workspace.
+type Alert struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	KeyID       uuid.UUID `json:"key_id,omitempty"`
+	ToolName    string    `json:"tool_name,omitempty"`
+	Type        string    `json:"type"` // "error_rate" | "latency"
+	Message     string    `json:"message"`
+	FiredAt     time.Time `json:"fired_at"`
+}
+
+// UsageByKey aggregates invocation counts per endpoint key.
+type UsageByKey struct {
+	KeyID        uuid.UUID `json:"key_id"`
+	KeyPrefix   string    `json:"key_prefix"`
+	TotalCalls  int64     `json:"total_calls"`
+	ErrorCount  int64     `json:"error_count"`
+	SuccessRate float64   `json:"success_rate"`
+	AvgLatencyMS float64  `json:"avg_latency_ms"`
 }
 
 // ResponseShape carries per-tool response shaping instructions to control

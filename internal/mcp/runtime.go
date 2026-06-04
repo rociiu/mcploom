@@ -164,6 +164,21 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 	return server.NewStreamableHTTPServer(srv, server.WithStateLess(true)), nil
 }
 
+// contextKey is the type for context values used by the runtime.
+type contextKey string
+
+const keyIDContextKey contextKey = "keyID"
+
+// getKeyID extracts the endpoint key ID from context, or nil if not set.
+func getKeyID(ctx context.Context) uuid.UUID {
+	if v := ctx.Value(keyIDContextKey); v != nil {
+		if id, ok := v.(uuid.UUID); ok {
+			return id
+		}
+	}
+	return uuid.Nil
+}
+
 // handlerFor returns the mcp-go tool handler that executes a single tool by
 // calling its upstream REST endpoint.
 func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool, outputSchemaStr string) server.ToolHandlerFunc {
@@ -181,13 +196,15 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool, outputSch
 			Tool:    tool,
 			Auth:    provider,
 			Args:    req.GetArguments(),
+			KeyID:   getKeyID(ctx),
 		})
 
 		inv := domain.ToolInvocation{
 			WorkspaceID: workspaceID,
-			ToolID:      tool.ID,
-			ToolName:    tool.Name,
-			CreatedAt:   time.Now().UTC(),
+			KeyID:        getKeyID(ctx),
+			ToolID:       tool.ID,
+			ToolName:     tool.Name,
+			CreatedAt:    time.Now().UTC(),
 		}
 		if err != nil {
 			inv.Success = false

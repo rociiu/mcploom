@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mcploom/mcploom/internal/auth"
 	"github.com/mcploom/mcploom/internal/domain"
 )
@@ -61,6 +62,8 @@ type Invocation struct {
 	Tool    domain.Tool
 	Auth    auth.AuthProvider
 	Args    map[string]any
+	// KeyID is the endpoint key used to authenticate the call (for analytics attribution).
+	KeyID uuid.UUID
 }
 
 // Result captures everything needed by analytics, API testing, and the
@@ -75,6 +78,8 @@ type Result struct {
 	// Request echoes what MCPLoom sent upstream (with secrets redacted) so the
 	// dashboard can show it.
 	Request RequestTrace `json:"request"`
+	// KeyID is the endpoint key used to authenticate the call (for analytics attribution).
+	KeyID uuid.UUID `json:"key_id,omitempty"`
 }
 
 // RequestTrace is a redacted view of the outbound request for display.

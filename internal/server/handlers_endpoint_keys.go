@@ -95,35 +95,36 @@ func extractMCPKey(c *gin.Context) string {
 // request is allowed only in "open" mode — i.e. the workspace has no active keys
 // and MCPLOOM_MCP_REQUIRE_AUTH is false. Creating the first key turns on
 // enforcement.
-func (s *Server) authorizeMCP(c *gin.Context, workspaceID uuid.UUID) bool {
+func (s *Server) authorizeMCP(c *gin.Context, workspaceID uuid.UUID) (bool, uuid.UUID) {
 	presented := extractMCPKey(c)
 	if presented != "" {
-		ok, err := s.store.ValidateEndpointKey(c.Request.Context(), workspaceID, presented)
+		keyID, err := s.store.ValidateEndpointKey(c.Request.Context(), workspaceID, presented)
 		if err != nil {
 			serverError(c, err)
-			return false
+			return false, uuid.Nil
 		}
-		if !ok {
+		if keyID == uuid.Nil {
 			unauthorizedMCP(c)
-			return false
+			return false, uuid.Nil
 		}
-		return true
+		c.Set("keyID", keyID)
+		return true, keyID
 	}
 
 	if s.cfg.MCPRequireAuth {
 		unauthorizedMCP(c)
-		return false
+		return false, uuid.Nil
 	}
 	hasKeys, err := s.store.HasActiveEndpointKeys(c.Request.Context(), workspaceID)
 	if err != nil {
 		serverError(c, err)
-		return false
+		return false, uuid.Nil
 	}
 	if hasKeys {
 		unauthorizedMCP(c)
-		return false
+		return false, uuid.Nil
 	}
-	return true // open mode
+	return true, uuid.Nil // open mode
 }
 
 func unauthorizedMCP(c *gin.Context) {

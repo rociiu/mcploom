@@ -51,3 +51,49 @@ func (s *Server) handleTopTools(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"top_tools": tools})
 }
+
+func (s *Server) handleUsageByKey(c *gin.Context) {
+	usage, err := s.store.UsageByKey(c.Request.Context(), currentWorkspace(c), sinceFromQuery(c))
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"usage_by_key": usage})
+}
+
+func (s *Server) handleUsageByTool(c *gin.Context) {
+	usage, err := s.store.UsageByTool(c.Request.Context(), currentWorkspace(c), sinceFromQuery(c))
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"usage_by_tool": usage})
+}
+
+type checkAlertsRequest struct {
+	ErrorRateThreshold float64 `json:"error_rate_threshold"`
+	MinRequests       int     `json:"min_requests"`
+	WindowSeconds      int     `json:"window_seconds"`
+}
+
+func (s *Server) handleCheckAlerts(c *gin.Context) {
+	req := checkAlertsRequest{
+		ErrorRateThreshold: 0.1,
+		MinRequests:        10,
+		WindowSeconds:      300,
+	}
+	_ = c.ShouldBindJSON(&req)
+	if req.WindowSeconds <= 0 {
+		req.WindowSeconds = 300
+	}
+	if req.MinRequests <= 0 {
+		req.MinRequests = 10
+	}
+	alerts, err := s.store.CheckErrorSpike(c.Request.Context(), currentWorkspace(c),
+		time.Duration(req.WindowSeconds)*time.Second, req.MinRequests, req.ErrorRateThreshold)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"alerts": alerts})
+}
