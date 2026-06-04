@@ -4,11 +4,17 @@
 
 ```bash
 cp .env.example .env
-export MCPLOOM_MASTER_KEY=$(go run ./apps/api gen-key)
-export MCPLOOM_DATABASE_URL="postgres://$(whoami)@localhost:5432/mcploom?sslmode=disable"
+# Set MCPLOOM_MASTER_KEY in .env (prints a key):
+make gen-key
+# Point MCPLOOM_DATABASE_URL at your local Postgres, e.g.
+#   postgres://$(whoami)@localhost:5432/mcploom?sslmode=disable
 createdb mcploom
-make run        # API on :8080, migrations auto-applied
+make run        # API on :8080 — auto-loads .env, applies migrations
 ```
+
+`make run` (and `go run ./apps/api`) auto-load a `.env` from the working
+directory when present; real environment variables always take precedence, so
+docker-compose and production are unaffected.
 
 Useful targets (`make help` lists all):
 

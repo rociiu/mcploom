@@ -8,11 +8,13 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -50,6 +52,13 @@ func main() {
 }
 
 func run() error {
+	// Convenience for local `make run` / `go run`: load a .env file from the
+	// working directory if present. Real env vars always win, so docker-compose
+	// and production (which set env vars directly) are unaffected.
+	if loadDotEnv(".env") {
+		slog.Info("loaded environment from .env")
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -123,4 +132,44 @@ func run() error {
 	}
 	slog.Info("server stopped cleanly")
 	return nil
+}
+
+// loadDotEnv reads KEY=VALUE lines from an env file into the process environment
+// without overriding variables that are already set. It supports `#` comments,
+// blank lines, an optional `export ` prefix, and matching surrounding quotes. A
+// missing file is a no-op (returns false). This is a local-dev convenience, not
+// a substitute for setting real env vars in production.
+func loadDotEnv(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		key, val, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		val = strings.TrimSpace(val)
+		if len(val) >= 2 {
+			if (val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'') {
+				val = val[1 : len(val)-1]
+			}
+		}
+		if key == "" {
+			continue
+		}
+		if _, exists := os.LookupEnv(key); !exists {
+			_ = os.Setenv(key, val)
+		}
+	}
+	return true
 }

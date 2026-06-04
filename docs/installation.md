@@ -26,17 +26,17 @@ Requirements: Go 1.25+, Node 22+, PostgreSQL 14+, Redis (optional — used for
 rate limiting across replicas; a single node falls back to an in-memory limiter).
 
 ```bash
-# 1. Configure
+# 1. Configure: copy the example and fill in .env
 cp .env.example .env
-export $(grep -v '^#' .env | xargs)
-export MCPLOOM_MASTER_KEY=$(go run ./apps/api gen-key)
-export MCPLOOM_DATABASE_URL="postgres://mcploom:mcploom@localhost:5432/mcploom?sslmode=disable"
+make gen-key       # prints a key → set MCPLOOM_MASTER_KEY in .env
+# Set MCPLOOM_DATABASE_URL in .env, e.g.
+#   postgres://mcploom:mcploom@localhost:5432/mcploom?sslmode=disable
 
 # 2. Create the database
 createdb mcploom   # or: psql -c 'CREATE DATABASE mcploom;'
 
-# 3. Run the API (migrations apply automatically on startup)
-go run ./apps/api
+# 3. Run the API — it auto-loads .env and applies migrations on startup
+go run ./apps/api  # or: make run
 
 # 4. Run the dashboard
 cd apps/web && npm install && npm run dev
