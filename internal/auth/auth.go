@@ -50,6 +50,15 @@ func Build(t domain.AuthType, config json.RawMessage) (AuthProvider, error) {
 			p.client = http.DefaultClient
 		}
 		return p, nil
+	case domain.AuthOAuth2Authorization:
+		p, err := newFromJSON[*OAuth2AuthorizationCode](config)
+		if err != nil {
+			return nil, err
+		}
+		if p.client == nil {
+			p.client = http.DefaultClient
+		}
+		return p, nil
 	default:
 		return nil, fmt.Errorf("auth: unsupported auth type %q", t)
 	}

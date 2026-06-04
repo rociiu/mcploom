@@ -105,12 +105,13 @@ type Integration struct {
 type AuthType string
 
 const (
-	AuthAPIKey       AuthType = "api_key"
-	AuthBearer       AuthType = "bearer"
-	AuthBasic        AuthType = "basic"
-	AuthOAuth2Client AuthType = "oauth2_client_credentials"
-	AuthCustomHeader AuthType = "custom_header"
-	AuthNone         AuthType = "none"
+	AuthAPIKey              AuthType = "api_key"
+	AuthBearer              AuthType = "bearer"
+	AuthBasic               AuthType = "basic"
+	AuthOAuth2Client        AuthType = "oauth2_client_credentials"
+	AuthOAuth2Authorization AuthType = "oauth2_authorization_code"
+	AuthCustomHeader        AuthType = "custom_header"
+	AuthNone                AuthType = "none"
 )
 
 // AuthProfile holds the authentication configuration for an integration. The
@@ -175,8 +176,16 @@ type Tool struct {
 	// Empty for REST (the executor uses method/path/param_locations); for
 	// GraphQL it holds {"kind":"graphql","document":"..."}.
 	RequestTemplate json.RawMessage `json:"request_template,omitempty"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	// Tags are free-form labels for grouping/filtering tools.
+	Tags []string `json:"tags,omitempty"`
+	// ToolSet is a named group label ("core", "admin-only") for filtering.
+	ToolSet string `json:"tool_set,omitempty"`
+	// ResponseShape carries per-tool response shaping instructions.
+	ResponseShape *ResponseShape `json:"response_shape,omitempty"`
+	// Retry specifies retry behaviour for this tool's upstream calls.
+	Retry     *RetryConfig `json:"retry,omitempty"`
+	CreatedAt time.Time    `json:"created_at"`
+	UpdatedAt time.Time    `json:"updated_at"`
 }
 
 // ParamLocation describes where a tool argument is placed in the HTTP request.
@@ -200,6 +209,33 @@ type ToolInvocation struct {
 	LatencyMS   int64     `json:"latency_ms"`
 	Error       string    `json:"error,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
+}
+
+// ResponseShape carries per-tool response shaping instructions to control
+// token usage and agent context budget.
+type ResponseShape struct {
+	// MaxTokens limits how many tokens of the response body are retained
+	// (approximate; applied by truncating JSON arrays after a byte limit).
+	MaxTokens int `json:"max_tokens,omitempty"`
+	// TimeoutMs overrides the default 30s executor timeout for this tool.
+	TimeoutMs int `json:"timeout_ms,omitempty"`
+	// JSONPath extracts only the matching subtree from the JSON response
+	// body (e.g. "$.data.items"). Empty means return the whole body.
+	JSONPath string `json:"jsonpath,omitempty"`
+	// StripFields removes the given top-level keys from the JSON response
+	// object (e.g. ["metadata", "extra"]). Empty means no stripping.
+	StripFields []string `json:"strip_fields,omitempty"`
+}
+
+// RetryConfig specifies retry behaviour for a tool's upstream calls.
+type RetryConfig struct {
+	// MaxAttempts is the maximum number of attempts (including the initial).
+	// A value of 0 or 1 means no retries.
+	MaxAttempts int `json:"max_attempts,omitempty"`
+	// OnStatusCodes retry on these HTTP status codes (default: 429, 500, 502, 503, 504).
+	OnStatusCodes []int `json:"on_status_codes,omitempty"`
+	// InitialDelayMs is the wait before the first retry.
+	InitialDelayMs int `json:"initial_delay_ms,omitempty"`
 }
 
 // AuditLog records security-relevant events within a workspace.

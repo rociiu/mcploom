@@ -12,21 +12,33 @@ import (
 	"github.com/mcploom/mcploom/internal/domain"
 )
 
+// pgxRowScanner is satisfied by both pgx.Row (from QueryRow) and pgx.Rows
+// (from Query) so a single scan helper can work in both contexts.
+type pgxRowScanner interface {
+	Scan(dest ...any) error
+}
+
 const toolColumns = `id, workspace_id, integration_id, name, description, enabled,
-	method, path_template, input_schema, output_schema, param_locations, request_template, created_at, updated_at`
+	method, path_template, input_schema, output_schema, param_locations, request_template,
+	COALESCE(tags,'{}'), tool_set, response_shape, retry, created_at, updated_at`
 
 // scanTool reads a single tool from a row-like scanner.
-func scanTool(row pgx.Row) (domain.Tool, error) {
+func scanTool(row pgxRowScanner) (domain.Tool, error) {
 	var (
-		t         domain.Tool
-		input     []byte
-		output    []byte
-		locations []byte
-		reqTmpl   []byte
+		t          domain.Tool
+		input      []byte
+		output     []byte
+		locations  []byte
+		reqTmpl    []byte
+		tags       []string
+		respShape  []byte
+		retryBytes []byte
 	)
 	err := row.Scan(
 		&t.ID, &t.WorkspaceID, &t.IntegrationID, &t.Name, &t.Description, &t.Enabled,
-		&t.Method, &t.PathTemplate, &input, &output, &locations, &reqTmpl, &t.CreatedAt, &t.UpdatedAt,
+		&t.Method, &t.PathTemplate, &input, &output, &locations, &reqTmpl,
+		&tags, &t.ToolSet, &respShape, &retryBytes,
+		&t.CreatedAt, &t.UpdatedAt,
 	)
 	if err != nil {
 		return domain.Tool{}, err
@@ -43,6 +55,21 @@ func scanTool(row pgx.Row) (domain.Tool, error) {
 	}
 	if t.ParamLocations == nil {
 		t.ParamLocations = map[string]domain.ParamLocation{}
+	}
+	if len(tags) > 0 {
+		t.Tags = tags
+	}
+	if len(respShape) > 0 {
+		var rs domain.ResponseShape
+		if err := json.Unmarshal(respShape, &rs); err == nil {
+			t.ResponseShape = &rs
+		}
+	}
+	if len(retryBytes) > 0 {
+		var rc domain.RetryConfig
+		if err := json.Unmarshal(retryBytes, &rc); err == nil {
+			t.Retry = &rc
+		}
 	}
 	return t, nil
 }
@@ -96,22 +123,49 @@ func (s *Store) GetTool(ctx context.Context, workspaceID, toolID uuid.UUID) (dom
 // ToolUpdate carries the mutable fields of a tool. Nil fields are left
 // unchanged.
 type ToolUpdate struct {
-	Name        *string
-	Description *string
-	Enabled     *bool
+	Name          *string
+	Description   *string
+	Enabled       *bool
+	Tags          *[]string
+	ToolSet       *string
+	ResponseShape *domain.ResponseShape
+	Retry         *domain.RetryConfig
 }
 
 // UpdateTool applies a partial update to a tool, scoped to its workspace.
 func (s *Store) UpdateTool(ctx context.Context, workspaceID, toolID uuid.UUID, upd ToolUpdate) (domain.Tool, error) {
-	t, err := scanTool(s.pool.QueryRow(ctx,
-		`UPDATE tools SET
-		    name        = COALESCE($3, name),
-		    description = COALESCE($4, description),
-		    enabled     = COALESCE($5, enabled),
-		    updated_at  = now()
+	q := `UPDATE tools SET
+		    name           = COALESCE($3, name),
+		    description    = COALESCE($4, description),
+		    enabled        = COALESCE($5, enabled),
+		    tags           = COALESCE($6, tags),
+		    tool_set       = COALESCE($7, tool_set),
+		    response_shape = COALESCE($8, response_shape),
+		    retry          = COALESCE($9, retry),
+		    updated_at     = now()
 		 WHERE id = $1 AND workspace_id = $2
-		 RETURNING `+toolColumns,
-		toolID, workspaceID, upd.Name, upd.Description, upd.Enabled))
+		 RETURNING ` + toolColumns
+
+	var tags any
+	if upd.Tags != nil {
+		tags = *upd.Tags
+	}
+	var respShape any
+	if upd.ResponseShape != nil {
+		jb, _ := json.Marshal(upd.ResponseShape)
+		respShape = string(jb)
+	}
+	var retry any
+	if upd.Retry != nil {
+		jb, _ := json.Marshal(upd.Retry)
+		retry = string(jb)
+	}
+
+	t, err := scanTool(s.pool.QueryRow(ctx, q,
+		toolID, workspaceID,
+		upd.Name, upd.Description, upd.Enabled,
+		tags, upd.ToolSet, respShape, retry,
+	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Tool{}, ErrNotFound
 	}

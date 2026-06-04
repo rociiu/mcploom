@@ -80,11 +80,23 @@ export interface Integration {
   source_type: string; base_url: string; created_at: string;
 }
 export type ParamLocation = "path" | "query" | "header" | "body";
+export interface ResponseShape {
+  max_tokens?: number;
+  timeout_ms?: number;
+  jsonpath?: string;
+  strip_fields?: string[];
+}
+export interface RetryConfig {
+  max_attempts?: number;
+  on_status_codes?: number[];
+  initial_delay_ms?: number;
+}
 export interface Tool {
   id: string; name: string; description: string; enabled: boolean;
   method: string; path_template: string;
   input_schema: unknown; output_schema?: unknown;
   param_locations: Record<string, ParamLocation>;
+  tags?: string[]; tool_set?: string; response_shape?: ResponseShape; retry?: RetryConfig;
 }
 export interface RunResult {
   status_code: number;
@@ -212,7 +224,7 @@ export const toolApi = {
   list: (ws: string, page?: { limit?: number; offset?: number }) =>
     api.get<{ tools: Tool[] }>(`${w(ws)}/tools${pageQuery(page)}`),
   get: (ws: string, id: string) => api.get<{ tool: Tool }>(`${w(ws)}/tools/${id}`),
-  update: (ws: string, id: string, b: Partial<Pick<Tool, "name" | "description" | "enabled">>) =>
+  update: (ws: string, id: string, b: Partial<Pick<Tool, "name" | "description" | "enabled" | "tags" | "tool_set" | "response_shape" | "retry">>) =>
     api.patch<{ tool: Tool }>(`${w(ws)}/tools/${id}`, b),
   run: (ws: string, id: string, args: Record<string, unknown>) =>
     api.post<{ result: RunResult }>(`${w(ws)}/tools/${id}/run`, { arguments: args }),

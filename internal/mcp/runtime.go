@@ -105,6 +105,7 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 	srv := server.NewMCPServer(rt.name, rt.ver,
 		server.WithToolCapabilities(true),
 		server.WithRecovery(),
+		server.WithPaginationLimit(100),
 	)
 
 	for _, tool := range tools {
@@ -113,7 +114,11 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 			schema = json.RawMessage(`{"type":"object","properties":{}}`)
 		}
 		def := gomcp.NewToolWithRawSchema(tool.Name, tool.Description, schema)
-		srv.AddTool(def, rt.handlerFor(workspaceID, tool))
+		if tool.OutputSchema != nil && len(tool.OutputSchema) > 0 {
+			srv.AddTool(def, rt.handlerFor(workspaceID, tool, string(tool.OutputSchema)))
+		} else {
+			srv.AddTool(def, rt.handlerFor(workspaceID, tool, ""))
+		}
 	}
 
 	// Stateless mode: each HTTP request is self-contained, which is what we
@@ -123,12 +128,14 @@ func (rt *Runtime) build(ctx context.Context, workspaceID uuid.UUID) (*server.St
 
 // handlerFor returns the mcp-go tool handler that executes a single tool by
 // calling its upstream REST endpoint.
-func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.ToolHandlerFunc {
+func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool, outputSchemaStr string) server.ToolHandlerFunc {
 	return func(ctx context.Context, req gomcp.CallToolRequest) (*gomcp.CallToolResult, error) {
 		baseURL, provider, err := rt.source.ResolveExecution(ctx, tool)
 		if err != nil {
 			rt.recordToolMetric(false)
-			return gomcp.NewToolResultError(fmt.Sprintf("mcploom: resolve execution: %v", err)), nil
+			errResult := gomcp.NewToolResultError(fmt.Sprintf("mcploom: resolve execution: %v", err))
+			errResult.IsError = true
+			return errResult, nil
 		}
 
 		res, err := rt.exec.Execute(ctx, Invocation{
@@ -149,7 +156,9 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 			inv.Error = err.Error()
 			rt.source.RecordInvocation(ctx, inv)
 			rt.recordToolMetric(false)
-			return gomcp.NewToolResultError(fmt.Sprintf("mcploom: upstream call failed: %v", err)), nil
+			errResult := gomcp.NewToolResultError(fmt.Sprintf("mcploom: upstream call failed: %v", err))
+			errResult.IsError = true
+			return errResult, nil
 		}
 
 		inv.StatusCode = res.StatusCode
@@ -163,7 +172,16 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool) server.To
 			payload = string(res.Body)
 		}
 		if !res.Success() {
-			return gomcp.NewToolResultError(fmt.Sprintf("upstream returned HTTP %d: %s", res.StatusCode, payload)), nil
+			errResult := gomcp.NewToolResultError(fmt.Sprintf("upstream returned HTTP %d: %s", res.StatusCode, payload))
+			errResult.IsError = true
+			return errResult, nil
+		}
+
+		if outputSchemaStr != "" && res.Body != nil {
+			structured, err := gomcp.NewToolResultJSON(json.RawMessage(payload))
+			if err == nil {
+				return structured, nil
+			}
 		}
 		return gomcp.NewToolResultText(payload), nil
 	}

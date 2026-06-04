@@ -1,0 +1,5 @@
+-- OAuth2 authorization-code support: add code_verifier to auth profile config
+-- so PKCE state can be retained server-side during the authorization callback.
+-- No schema change needed; the config_encrypted JSON already stores arbitrary keys.
+-- This migration documents the intent and ensures any existing auth profiles
+-- that need re-authorization can be updated.

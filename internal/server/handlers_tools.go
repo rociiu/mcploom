@@ -63,9 +63,13 @@ func (s *Server) handleDeleteTool(c *gin.Context) {
 }
 
 type updateToolRequest struct {
-	Name        *string `json:"name"`
-	Description *string `json:"description"`
-	Enabled     *bool   `json:"enabled"`
+	Name          *string               `json:"name"`
+	Description   *string               `json:"description"`
+	Enabled       *bool                 `json:"enabled"`
+	Tags          *[]string             `json:"tags"`
+	ToolSet       *string               `json:"tool_set"`
+	ResponseShape *domain.ResponseShape `json:"response_shape"`
+	Retry         *domain.RetryConfig   `json:"retry"`
 }
 
 func (s *Server) handleUpdateTool(c *gin.Context) {
@@ -81,9 +85,13 @@ func (s *Server) handleUpdateTool(c *gin.Context) {
 	}
 
 	tool, err := s.store.UpdateTool(c.Request.Context(), currentWorkspace(c), toolID, store.ToolUpdate{
-		Name:        req.Name,
-		Description: req.Description,
-		Enabled:     req.Enabled,
+		Name:          req.Name,
+		Description:   req.Description,
+		Enabled:       req.Enabled,
+		Tags:          req.Tags,
+		ToolSet:       req.ToolSet,
+		ResponseShape: req.ResponseShape,
+		Retry:         req.Retry,
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {

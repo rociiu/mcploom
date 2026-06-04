@@ -88,8 +88,62 @@ type RequestTrace struct {
 // Success reports whether the upstream returned a 2xx status.
 func (r *Result) Success() bool { return r.StatusCode >= 200 && r.StatusCode < 300 }
 
-// Execute builds, authenticates, and performs the HTTP request for inv.
+// Execute builds, authenticates, and performs the HTTP request for inv,
+// with optional retry and per-tool timeout overrides.
 func (e *Executor) Execute(ctx context.Context, inv Invocation) (*Result, error) {
+	retry := inv.Tool.Retry
+	if retry == nil {
+		return e.executeOnce(ctx, inv)
+	}
+	if retry.MaxAttempts <= 1 {
+		return e.executeOnce(ctx, inv)
+	}
+
+	defaultCodes := []int{429, 500, 502, 503, 504}
+	codes := retry.OnStatusCodes
+	if len(codes) == 0 {
+		codes = defaultCodes
+	}
+	delay := time.Duration(retry.InitialDelayMs) * time.Millisecond
+	if delay <= 0 {
+		delay = 200 * time.Millisecond
+	}
+
+	var lastErr error
+	for attempt := 1; attempt <= retry.MaxAttempts; attempt++ {
+		result, err := e.executeOnce(ctx, inv)
+		if err == nil {
+			if !isRetryableStatus(result.StatusCode, codes) {
+				return result, nil
+			}
+			lastErr = fmt.Errorf("upstream returned %d", result.StatusCode)
+		} else {
+			lastErr = err
+		}
+		if attempt < retry.MaxAttempts {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(delay):
+				delay = delay * 3 / 2
+			}
+		}
+	}
+	return nil, lastErr
+}
+
+// executeOnce performs a single HTTP request, honouring per-tool timeout overrides.
+func (e *Executor) executeOnce(ctx context.Context, inv Invocation) (*Result, error) {
+	timeout := e.client.Timeout
+	if inv.Tool.ResponseShape != nil && inv.Tool.ResponseShape.TimeoutMs > 0 {
+		override := time.Duration(inv.Tool.ResponseShape.TimeoutMs) * time.Millisecond
+		if override < timeout {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, override)
+			defer cancel()
+		}
+	}
+
 	method := string(inv.Tool.Method)
 	if method == "" {
 		method = http.MethodGet
@@ -102,8 +156,6 @@ func (e *Executor) Execute(ctx context.Context, inv Invocation) (*Result, error)
 		err        error
 	)
 	if doc, ok := graphqlDocument(inv.Tool.RequestTemplate); ok {
-		// GraphQL: POST {query, variables} to the endpoint (the integration's
-		// base URL is the full GraphQL endpoint). Arguments become variables.
 		method = http.MethodPost
 		endpoint = strings.TrimRight(inv.BaseURL, "/")
 		body, err = json.Marshal(map[string]any{"query": doc, "variables": orEmptyObject(inv.Args)})
@@ -133,7 +185,6 @@ func (e *Executor) Execute(ctx context.Context, inv Invocation) (*Result, error)
 		req.Header.Set(k, v)
 	}
 
-	// Inject authentication last so providers can override defaults.
 	if inv.Auth != nil {
 		if err := inv.Auth.Apply(ctx, req); err != nil {
 			return nil, fmt.Errorf("mcp: apply auth: %w", err)
@@ -171,7 +222,24 @@ func (e *Executor) Execute(ctx context.Context, inv Invocation) (*Result, error)
 	} else {
 		result.RawBody = string(raw)
 	}
+
+	if inv.Tool.ResponseShape != nil {
+		out := applyShaping(raw, parseShaping(inv.Tool.ResponseShape))
+		if json.Valid(out) {
+			result.Body = out
+		}
+	}
+
 	return result, nil
+}
+
+func isRetryableStatus(code int, codes []int) bool {
+	for _, c := range codes {
+		if c == code {
+			return true
+		}
+	}
+	return false
 }
 
 // buildURLAndBody assembles the endpoint URL (path substitution + query) and
