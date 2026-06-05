@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // InsertAuditLog records a security-relevant event for a workspace. Callers

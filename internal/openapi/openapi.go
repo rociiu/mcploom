@@ -15,8 +15,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/domain"
 	"sigs.k8s.io/yaml"
 )
 

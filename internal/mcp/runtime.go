@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	gomcp "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
-	"github.com/mcploom/mcploom/internal/auth"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/auth"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // ToolSource provides the runtime with everything it needs to advertise and

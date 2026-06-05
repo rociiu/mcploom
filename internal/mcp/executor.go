@@ -24,8 +24,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mcploom/mcploom/internal/auth"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/auth"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // maxResponseBytes caps how much of an upstream response we read into memory.

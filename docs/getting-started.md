@@ -7,7 +7,7 @@ Docker. For other ways to run MCPLoom see [installation.md](installation.md).
 ## 1. Start the stack
 
 ```bash
-git clone https://github.com/mcploom/mcploom.git
+git clone https://github.com/rociiu/mcploom.git
 cd mcploom
 cp .env.example .env
 

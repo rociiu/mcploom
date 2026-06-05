@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mcploom/mcploom/internal/config"
-	"github.com/mcploom/mcploom/internal/ratelimit"
+	"github.com/rociiu/mcploom/internal/config"
+	"github.com/rociiu/mcploom/internal/ratelimit"
 )
 
 // newRateLimitTestServer builds a minimal Server with just the fields the

@@ -17,9 +17,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mcploom/mcploom/internal/auth"
-	"github.com/mcploom/mcploom/internal/domain"
-	"github.com/mcploom/mcploom/internal/secrets"
+	"github.com/rociiu/mcploom/internal/auth"
+	"github.com/rociiu/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/secrets"
 )
 
 // ErrNotFound is returned when a scoped lookup matches no row.

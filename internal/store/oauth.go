@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mcploom/mcploom/internal/auth"
+	"github.com/rociiu/mcploom/internal/auth"
 )
 
 // oauthStateTTL bounds how long an authorization round-trip may take before the

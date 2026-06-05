@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // AuthProvider mutates an outgoing request to carry credentials.

@@ -31,7 +31,7 @@ export default function Home() {
             Run it entirely on your own infrastructure.
           </p>
           <div className="mt-8 flex items-center justify-center gap-3">
-            <a href="https://github.com/mcploom/mcploom"><Button size="lg">Deploy with Docker <ArrowRight className="h-4 w-4" /></Button></a>
+            <a href="https://github.com/rociiu/mcploom"><Button size="lg">Deploy with Docker <ArrowRight className="h-4 w-4" /></Button></a>
             <Link href="/docs"><Button size="lg" variant="outline">Read the docs</Button></Link>
           </div>
 
@@ -66,7 +66,7 @@ export default function Home() {
           command, and your data never leaves your servers.
         </p>
         <div className="mt-8 flex items-center justify-center gap-3">
-          <a href="https://github.com/mcploom/mcploom"><Button size="lg">Get the source <ArrowRight className="h-4 w-4" /></Button></a>
+          <a href="https://github.com/rociiu/mcploom"><Button size="lg">Get the source <ArrowRight className="h-4 w-4" /></Button></a>
           <Link href="/docs"><Button size="lg" variant="outline">Installation guide</Button></Link>
         </div>
       </section>

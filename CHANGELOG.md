@@ -63,4 +63,4 @@ semantic versioning once it reaches 1.0.
   and GraphQL SDL imports.
 - List endpoints return `[]` instead of `null` when empty.
 
-[Unreleased]: https://github.com/mcploom/mcploom/commits/main
+[Unreleased]: https://github.com/rociiu/mcploom/commits/main

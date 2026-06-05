@@ -9,8 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"github.com/mcploom/mcploom/internal/domain"
-	"github.com/mcploom/mcploom/internal/store"
+	"github.com/rociiu/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/store"
 	"golang.org/x/crypto/bcrypt"
 )
 

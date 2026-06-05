@@ -7,8 +7,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // SpecToolChange describes how an existing tool differs from its incoming

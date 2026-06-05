@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mcploom/mcploom/migrations"
+	"github.com/rociiu/mcploom/migrations"
 )
 
 // migration is one parsed up-migration file.

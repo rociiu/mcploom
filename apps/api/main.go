@@ -18,17 +18,17 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mcploom/mcploom/internal/config"
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/graphql"
-	"github.com/mcploom/mcploom/internal/mcp"
-	"github.com/mcploom/mcploom/internal/observability"
-	"github.com/mcploom/mcploom/internal/openapi"
-	"github.com/mcploom/mcploom/internal/ratelimit"
-	"github.com/mcploom/mcploom/internal/safehttp"
-	"github.com/mcploom/mcploom/internal/secrets"
-	"github.com/mcploom/mcploom/internal/server"
-	"github.com/mcploom/mcploom/internal/store"
+	"github.com/rociiu/mcploom/internal/config"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/graphql"
+	"github.com/rociiu/mcploom/internal/mcp"
+	"github.com/rociiu/mcploom/internal/observability"
+	"github.com/rociiu/mcploom/internal/openapi"
+	"github.com/rociiu/mcploom/internal/ratelimit"
+	"github.com/rociiu/mcploom/internal/safehttp"
+	"github.com/rociiu/mcploom/internal/secrets"
+	"github.com/rociiu/mcploom/internal/server"
+	"github.com/rociiu/mcploom/internal/store"
 )
 
 func main() {

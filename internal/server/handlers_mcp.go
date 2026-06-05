@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/mcploom/mcploom/internal/mcp"
-	"github.com/mcploom/mcploom/internal/store"
+	"github.com/rociiu/mcploom/internal/mcp"
+	"github.com/rociiu/mcploom/internal/store"
 )
 
 // handleMCP is the public, multi-tenant MCP endpoint. It maps the opaque path

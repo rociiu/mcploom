@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // handleDeleteWorkspace permanently deletes a workspace and all its resources.

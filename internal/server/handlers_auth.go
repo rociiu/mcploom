@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mcploom/mcploom/internal/store"
+	"github.com/rociiu/mcploom/internal/store"
 )
 
 type registerRequest struct {

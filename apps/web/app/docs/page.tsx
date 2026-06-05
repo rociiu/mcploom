@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Guides for installing, configuring, and using MCPLoom.",
 };
 
-const REPO_DOCS = "https://github.com/mcploom/mcploom/blob/main/docs";
+const REPO_DOCS = "https://github.com/rociiu/mcploom/blob/main/docs";
 
 const sections = [
   {

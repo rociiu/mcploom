@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/mcploom/mcploom/internal/store"
+	"github.com/rociiu/mcploom/internal/store"
 )
 
 // OAuth2 authorization-code flow.

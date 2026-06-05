@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button } from "./ui";
 import { ThemeToggle } from "./theme-toggle";
 
-const GITHUB_URL = "https://github.com/mcploom/mcploom";
+const GITHUB_URL = "https://github.com/rociiu/mcploom";
 
 // SiteHeader is the shared marketing navigation. `homeAnchors` switches the
 // Features link between a same-page anchor (on the landing page) and a route

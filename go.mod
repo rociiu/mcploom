@@ -1,4 +1,4 @@
-module github.com/mcploom/mcploom
+module github.com/rociiu/mcploom
 
 go 1.25.5
 

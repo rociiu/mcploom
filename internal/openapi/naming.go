@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // methodPrefix maps an HTTP verb to the tool-name prefix per MCPLoom's naming

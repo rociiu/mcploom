@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 // CreateIntegration inserts an integration scoped to a workspace.

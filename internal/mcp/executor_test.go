@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcploom/mcploom/internal/auth"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/auth"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 func TestExecutePathQueryAndAuth(t *testing.T) {

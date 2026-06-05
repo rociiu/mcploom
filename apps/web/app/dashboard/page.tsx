@@ -57,7 +57,7 @@ export default function OverviewPage() {
           <Link href="/dashboard/integrations/new"><Button>New integration</Button></Link>
           <Link href="/dashboard/analytics"><Button variant="outline">View analytics</Button></Link>
           <Link href="/dashboard/settings"><Button variant="outline">Manage access keys</Button></Link>
-          <a href="https://github.com/mcploom/mcploom/blob/main/docs/mcp-usage.md" target="_blank" rel="noreferrer">
+          <a href="https://github.com/rociiu/mcploom/blob/main/docs/mcp-usage.md" target="_blank" rel="noreferrer">
             <Button variant="outline">MCP usage docs <ExternalLink className="h-4 w-4" /></Button>
           </a>
         </div>

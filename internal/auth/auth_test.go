@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 func newReq(t *testing.T) *http.Request {

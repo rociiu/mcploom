@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 🔒 Report a security vulnerability
-    url: https://github.com/mcploom/mcploom/security/policy
+    url: https://github.com/rociiu/mcploom/security/policy
     about: Please report security issues privately (see SECURITY.md) — not as a public issue.
   - name: 💬 Questions & discussion
-    url: https://github.com/mcploom/mcploom/discussions
+    url: https://github.com/rociiu/mcploom/discussions
     about: Ask questions, share setups, and discuss ideas.

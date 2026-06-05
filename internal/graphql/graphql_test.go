@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mcploom/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/connector"
 )
 
 const sdl = `

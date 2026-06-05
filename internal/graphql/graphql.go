@@ -18,8 +18,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/domain"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 )

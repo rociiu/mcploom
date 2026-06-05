@@ -7,7 +7,7 @@
 Upload an OpenAPI spec, configure auth, and get a live Model Context Protocol
 endpoint that Claude, Cursor, Codex, and other agents can use immediately.
 
-[![CI](https://github.com/mcploom/mcploom/actions/workflows/ci.yml/badge.svg)](https://github.com/mcploom/mcploom/actions/workflows/ci.yml)
+[![CI](https://github.com/rociiu/mcploom/actions/workflows/ci.yml/badge.svg)](https://github.com/rociiu/mcploom/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.25](https://img.shields.io/badge/go-1.25-00ADD8.svg)](go.mod)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -55,7 +55,7 @@ workspace, so there is no per-customer MCP server to deploy.
 Requirements: Docker (and Docker Compose).
 
 ```bash
-git clone https://github.com/mcploom/mcploom.git
+git clone https://github.com/rociiu/mcploom.git
 cd mcploom
 cp .env.example .env
 

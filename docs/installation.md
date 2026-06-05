@@ -8,7 +8,7 @@ you run yourself.
 Requirements: Docker + Docker Compose.
 
 ```bash
-git clone https://github.com/mcploom/mcploom.git
+git clone https://github.com/rociiu/mcploom.git
 cd mcploom
 cp .env.example .env
 make gen-key            # prints a key; paste into MCPLOOM_MASTER_KEY in .env

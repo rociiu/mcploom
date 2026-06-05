@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/domain"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/domain"
 )
 
 func TestDiffSpec(t *testing.T) {

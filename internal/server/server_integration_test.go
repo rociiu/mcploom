@@ -18,13 +18,13 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/mcploom/mcploom/internal/config"
-	"github.com/mcploom/mcploom/internal/connector"
-	"github.com/mcploom/mcploom/internal/graphql"
-	"github.com/mcploom/mcploom/internal/mcp"
-	"github.com/mcploom/mcploom/internal/openapi"
-	"github.com/mcploom/mcploom/internal/secrets"
-	"github.com/mcploom/mcploom/internal/store"
+	"github.com/rociiu/mcploom/internal/config"
+	"github.com/rociiu/mcploom/internal/connector"
+	"github.com/rociiu/mcploom/internal/graphql"
+	"github.com/rociiu/mcploom/internal/mcp"
+	"github.com/rociiu/mcploom/internal/openapi"
+	"github.com/rociiu/mcploom/internal/secrets"
+	"github.com/rociiu/mcploom/internal/store"
 )
 
 // testDatabaseURL is read from MCPLOOM_TEST_DATABASE_URL. When unset the
