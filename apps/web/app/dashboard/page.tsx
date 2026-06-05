@@ -48,9 +48,19 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
-        <p className="text-sm text-[var(--color-muted-fg)]">{activeWorkspace?.name}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
+          <p className="text-sm text-[var(--color-muted-fg)]">{activeWorkspace?.name}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/dashboard/integrations/new"><Button>New integration</Button></Link>
+          <Link href="/dashboard/analytics"><Button variant="outline">View analytics</Button></Link>
+          <Link href="/dashboard/settings"><Button variant="outline">Manage access keys</Button></Link>
+          <a href="https://github.com/mcploom/mcploom/blob/main/docs/mcp-usage.md" target="_blank" rel="noreferrer">
+            <Button variant="outline">MCP usage docs <ExternalLink className="h-4 w-4" /></Button>
+          </a>
+        </div>
       </div>
 
       <Card>
@@ -96,15 +106,6 @@ export default function OverviewPage() {
           )}
         </CardContent>
       </Card>
-
-      <div className="flex gap-3">
-        <Link href="/dashboard/integrations/new"><Button>New integration</Button></Link>
-        <Link href="/dashboard/analytics"><Button variant="outline">View analytics</Button></Link>
-        <Link href="/dashboard/settings"><Button variant="outline">Manage access keys</Button></Link>
-        <a href="https://github.com/mcploom/mcploom/blob/main/docs/mcp-usage.md" target="_blank" rel="noreferrer">
-          <Button variant="outline">MCP usage docs <ExternalLink className="h-4 w-4" /></Button>
-        </a>
-      </div>
     </div>
   );
 }
