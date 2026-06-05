@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -185,6 +186,7 @@ func (s *Server) handleImportSpec(c *gin.Context) {
 		badRequest(c, "could not parse spec: "+err.Error())
 		return
 	}
+	spec.BaseURL = resolveSpecBaseURL(spec.BaseURL, strings.TrimSpace(req.URL))
 
 	// Remember the source URL (when imported by URL) so the integration can be
 	// re-synced later.
@@ -295,7 +297,26 @@ func (s *Server) specForLifecycle(c *gin.Context, integration domain.Integration
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("could not parse spec: %w", err)
 	}
+	spec.BaseURL = resolveSpecBaseURL(spec.BaseURL, sourceURL)
 	return spec, raw, sourceURL, nil
+}
+
+func resolveSpecBaseURL(baseURL, sourceURL string) string {
+	baseURL = strings.TrimSpace(baseURL)
+	sourceURL = strings.TrimSpace(sourceURL)
+	if baseURL == "" || sourceURL == "" {
+		return baseURL
+	}
+
+	parsedBase, err := url.Parse(baseURL)
+	if err != nil || parsedBase.IsAbs() {
+		return baseURL
+	}
+	parsedSource, err := url.Parse(sourceURL)
+	if err != nil || !parsedSource.IsAbs() {
+		return baseURL
+	}
+	return parsedSource.ResolveReference(parsedBase).String()
 }
 
 // handleDiffSpec previews how re-importing a spec would change the integration's
