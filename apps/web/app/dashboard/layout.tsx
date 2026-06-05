@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LayoutDashboard, Plug, Wrench, FlaskConical, Settings, LogOut, Menu } from "lucide-react";
+import { BarChart3, LayoutDashboard, Plug, Wrench, FlaskConical, Settings, LogOut, Menu } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { Button, Spinner } from "@/components/ui";
 import { WorkspaceSwitcher, FirstWorkspaceOnboarding } from "@/components/workspace-switcher";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 const nav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/tools", label: "Tools", icon: Wrench },
   { href: "/dashboard/playground", label: "Playground", icon: FlaskConical },
