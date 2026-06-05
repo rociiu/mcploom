@@ -205,11 +205,12 @@ func (rt *Runtime) handlerFor(workspaceID uuid.UUID, tool domain.Tool, outputSch
 		})
 
 		inv := domain.ToolInvocation{
-			WorkspaceID: workspaceID,
-			KeyID:       getKeyID(ctx),
-			ToolID:      tool.ID,
-			ToolName:    tool.Name,
-			CreatedAt:   time.Now().UTC(),
+			WorkspaceID:   workspaceID,
+			KeyID:         getKeyID(ctx),
+			IntegrationID: tool.IntegrationID,
+			ToolID:        tool.ID,
+			ToolName:      tool.Name,
+			CreatedAt:     time.Now().UTC(),
 		}
 		if err != nil {
 			inv.Success = false

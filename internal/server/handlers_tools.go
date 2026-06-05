@@ -171,9 +171,10 @@ func (s *Server) handleRunTool(c *gin.Context) {
 // toolInvocationFor builds an analytics record skeleton for a tool execution.
 func toolInvocationFor(workspaceID uuid.UUID, tool domain.Tool) domain.ToolInvocation {
 	return domain.ToolInvocation{
-		WorkspaceID: workspaceID,
-		ToolID:      tool.ID,
-		ToolName:    tool.Name,
-		CreatedAt:   time.Now().UTC(),
+		WorkspaceID:   workspaceID,
+		IntegrationID: tool.IntegrationID,
+		ToolID:        tool.ID,
+		ToolName:      tool.Name,
+		CreatedAt:     time.Now().UTC(),
 	}
 }

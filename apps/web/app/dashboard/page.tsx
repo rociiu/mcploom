@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import Link from "next/link";
 import { Copy, ExternalLink } from "lucide-react";
-import { analyticsApi, workspaceApi, toolApi } from "@/lib/api";
+import { analyticsApi, workspaceApi, toolApi, integrationApi } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@/components/ui";
 
@@ -11,14 +12,23 @@ export default function OverviewPage() {
   const { activeWorkspace } = useSession();
   const ws = activeWorkspace?.id;
 
+  // Analytics can be scoped to one integration; "" means all.
+  const [integrationId, setIntegrationId] = useState("");
+  const filter = integrationId || undefined;
+
+  const integrations = useQuery({
+    queryKey: ["integrations", ws, "all"],
+    queryFn: () => integrationApi.list(ws!, { limit: 200 }),
+    enabled: !!ws,
+  });
   const endpoint = useQuery({
     queryKey: ["endpoint", ws],
     queryFn: () => workspaceApi.endpoint(ws!),
     enabled: !!ws,
   });
   const summary = useQuery({
-    queryKey: ["summary", ws],
-    queryFn: () => analyticsApi.summary(ws!),
+    queryKey: ["summary", ws, integrationId],
+    queryFn: () => analyticsApi.summary(ws!, filter),
     enabled: !!ws,
   });
   const tools = useQuery({
@@ -27,26 +37,43 @@ export default function OverviewPage() {
     enabled: !!ws,
   });
   const top = useQuery({
-    queryKey: ["top-tools", ws],
-    queryFn: () => analyticsApi.topTools(ws!),
+    queryKey: ["top-tools", ws, integrationId],
+    queryFn: () => analyticsApi.topTools(ws!, filter),
     enabled: !!ws,
   });
   const timeseries = useQuery({
-    queryKey: ["analytics-timeseries", ws],
-    queryFn: () => analyticsApi.timeseries(ws!),
+    queryKey: ["analytics-timeseries", ws, integrationId],
+    queryFn: () => analyticsApi.timeseries(ws!, filter),
     enabled: !!ws,
   });
 
   if (!ws) return <EmptyWorkspace />;
 
   const s = summary.data?.summary;
-  const enabledCount = tools.data?.tools.filter((t) => t.enabled).length ?? 0;
+  const allTools = tools.data?.tools ?? [];
+  const scopedTools = integrationId ? allTools.filter((t) => t.integration_id === integrationId) : allTools;
+  const enabledCount = scopedTools.filter((t) => t.enabled).length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
-        <p className="text-sm text-[var(--color-muted-fg)]">{activeWorkspace?.name}</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
+          <p className="text-sm text-[var(--color-muted-fg)]">{activeWorkspace?.name}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-[var(--color-muted-fg)]">Integration</span>
+          <select
+            className="h-9 rounded-[var(--radius)] border bg-transparent px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+            value={integrationId}
+            onChange={(e) => setIntegrationId(e.target.value)}
+          >
+            <option value="">All integrations</option>
+            {integrations.data?.integrations.map((i) => (
+              <option key={i.id} value={i.id}>{i.name}</option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <Card>

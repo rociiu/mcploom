@@ -100,7 +100,7 @@ export interface RetryConfig {
   initial_delay_ms?: number;
 }
 export interface Tool {
-  id: string; name: string; description: string; enabled: boolean;
+  id: string; integration_id: string; name: string; description: string; enabled: boolean;
   method: string; path_template: string;
   input_schema: unknown; output_schema?: unknown;
   param_locations: Record<string, ParamLocation>;
@@ -254,12 +254,17 @@ export const toolApi = {
   remove: (ws: string, id: string) => api.del<void>(`${w(ws)}/tools/${id}`),
 };
 
+/** iq builds an `?integration_id=` query suffix for analytics filtering. */
+const iq = (integrationId?: string) => (integrationId ? `?integration_id=${integrationId}` : "");
+
 export const analyticsApi = {
-  summary: (ws: string) => api.get<{ summary: AnalyticsSummary }>(`${w(ws)}/analytics/summary`),
-  topTools: (ws: string) => api.get<{ top_tools: ToolUsage[] }>(`${w(ws)}/analytics/top-tools`),
-  timeseries: (ws: string) =>
+  summary: (ws: string, integrationId?: string) =>
+    api.get<{ summary: AnalyticsSummary }>(`${w(ws)}/analytics/summary${iq(integrationId)}`),
+  topTools: (ws: string, integrationId?: string) =>
+    api.get<{ top_tools: ToolUsage[] }>(`${w(ws)}/analytics/top-tools${iq(integrationId)}`),
+  timeseries: (ws: string, integrationId?: string) =>
     api.get<{ timeseries: { day: string; requests: number; errors: number }[] }>(
-      `${w(ws)}/analytics/timeseries`),
+      `${w(ws)}/analytics/timeseries${iq(integrationId)}`),
 };
 
 export const auditApi = {

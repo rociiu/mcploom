@@ -30,6 +30,11 @@ semantic versioning once it reaches 1.0.
 - Docker-first local development; CI (gofmt/vet/test + frontend typecheck/test/build).
 
 ### Changed
+- Overview analytics can now be **filtered by integration** (a selector on the
+  dashboard; `?integration_id=` on the summary/timeseries/top-tools endpoints).
+  Invocations are attributed to their integration at write time. Also fixed
+  `key_id` not being persisted on invocations, which had left per-key analytics
+  empty.
 - Redesigned workspace creation: a proper sidebar **workspace switcher** (dropdown
   with active indicator), a focused **create-workspace modal** with a live MCP
   endpoint preview, and a full-screen **first-run onboarding** for new users —

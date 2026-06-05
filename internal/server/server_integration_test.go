@@ -1071,3 +1071,87 @@ func TestMCPProtectedResourceOAuth(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+// TestAnalyticsFilterByIntegration covers per-integration analytics filtering:
+// invocations are attributed to their integration and the analytics endpoints
+// honor ?integration_id=.
+func TestAnalyticsFilterByIntegration(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer upstream.Close()
+
+	c := &apiClient{t: t, base: ts.URL}
+	reg := c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "f@acme.test", "name": "F", "password": "supersecret",
+	})
+	c.token = reg["token"].(string)
+	wsID := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme"})["workspace"].(map[string]any)["id"].(string)
+
+	// Create two integrations, each with one tool, and run each tool once.
+	makeIntegration := func(name, path string) (string, string) {
+		intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+			map[string]any{"name": name, "base_url": upstream.URL})["integration"].(map[string]any)["id"].(string)
+		spec := fmt.Sprintf(`{"openapi":"3.0.0","info":{"title":%q,"version":"1"},
+          "servers":[{"url":%q}],
+          "paths":{%q:{"get":{"summary":"op","responses":{"200":{"description":"ok"}}}}}}`, name, upstream.URL, path)
+		c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
+			map[string]any{"spec": spec})
+		return intID, path
+	}
+	intA, _ := makeIntegration("Alpha", "/alpha")
+	intB, _ := makeIntegration("Beta", "/beta")
+
+	// Find tool ids by name and run: Alpha once, Beta twice.
+	toolID := func(name string) string {
+		tools := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/tools", wsID))["tools"].([]any)
+		for _, tt := range tools {
+			m := tt.(map[string]any)
+			if m["name"].(string) == name {
+				return m["id"].(string)
+			}
+		}
+		t.Fatalf("tool %q not found", name)
+		return ""
+	}
+	run := func(id string) {
+		c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/tools/%s/run", wsID, id), map[string]any{"arguments": map[string]any{}})
+	}
+	run(toolID("get_alpha"))
+	run(toolID("get_beta"))
+	run(toolID("get_beta"))
+
+	total := func(path string) float64 {
+		return c.do("GET", path)["summary"].(map[string]any)["total_requests"].(float64)
+	}
+	base := fmt.Sprintf("/api/v1/workspaces/%s/analytics/summary", wsID)
+	if got := total(base); got != 3 {
+		t.Fatalf("unfiltered total = %v, want 3", got)
+	}
+	if got := total(base + "?integration_id=" + intA); got != 1 {
+		t.Fatalf("Alpha total = %v, want 1", got)
+	}
+	if got := total(base + "?integration_id=" + intB); got != 2 {
+		t.Fatalf("Beta total = %v, want 2", got)
+	}
+
+	// top-tools filtered to Beta returns only Beta's tool.
+	topB := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/analytics/top-tools?integration_id=%s", wsID, intB))["top_tools"].([]any)
+	if len(topB) != 1 || topB[0].(map[string]any)["tool_name"].(string) != "get_beta" {
+		t.Fatalf("Beta top-tools = %v, want [get_beta]", topB)
+	}
+
+	// timeseries filtered to Alpha has exactly one request total across its days.
+	tsA := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/analytics/timeseries?integration_id=%s", wsID, intA))["timeseries"].([]any)
+	var reqs float64
+	for _, p := range tsA {
+		reqs += p.(map[string]any)["requests"].(float64)
+	}
+	if reqs != 1 {
+		t.Fatalf("Alpha timeseries requests = %v, want 1", reqs)
+	}
+}

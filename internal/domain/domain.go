@@ -205,16 +205,17 @@ const (
 
 // ToolInvocation records a single execution of a tool for analytics.
 type ToolInvocation struct {
-	ID          uuid.UUID `json:"id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-	KeyID       uuid.UUID `json:"key_id,omitempty"`
-	ToolID      uuid.UUID `json:"tool_id"`
-	ToolName    string    `json:"tool_name"`
-	StatusCode  int       `json:"status_code"`
-	Success     bool      `json:"success"`
-	LatencyMS   int64     `json:"latency_ms"`
-	Error       string    `json:"error,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID            uuid.UUID `json:"id"`
+	WorkspaceID   uuid.UUID `json:"workspace_id"`
+	KeyID         uuid.UUID `json:"key_id,omitempty"`
+	IntegrationID uuid.UUID `json:"integration_id,omitempty"`
+	ToolID        uuid.UUID `json:"tool_id"`
+	ToolName      string    `json:"tool_name"`
+	StatusCode    int       `json:"status_code"`
+	Success       bool      `json:"success"`
+	LatencyMS     int64     `json:"latency_ms"`
+	Error         string    `json:"error,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // AlertConfig defines thresholds for error-spike alerting.

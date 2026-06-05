@@ -51,8 +51,21 @@ type Alert struct {
 	FiredAt     time.Time `json:"fired_at"`
 }
 
-// Summary returns aggregate analytics for a workspace over the trailing window.
-func (s *Store) Summary(ctx context.Context, workspaceID uuid.UUID, since time.Time) (AnalyticsSummary, error) {
+// invocationFilter returns an optional " AND integration_id = $3" clause plus
+// the args to append, for analytics queries that already bind $1=workspaceID and
+// $2=since. A Nil integration id means "all integrations" (no filter).
+func invocationFilter(integrationID uuid.UUID) (string, []any) {
+	if integrationID == uuid.Nil {
+		return "", nil
+	}
+	return " AND integration_id = $3", []any{integrationID}
+}
+
+// Summary returns aggregate analytics for a workspace over the trailing window,
+// optionally scoped to a single integration (Nil = all).
+func (s *Store) Summary(ctx context.Context, workspaceID uuid.UUID, since time.Time, integrationID uuid.UUID) (AnalyticsSummary, error) {
+	filter, fargs := invocationFilter(integrationID)
+	args := append([]any{workspaceID, since}, fargs...)
 	var a AnalyticsSummary
 	err := s.pool.QueryRow(ctx,
 		`SELECT
@@ -61,24 +74,27 @@ func (s *Store) Summary(ctx context.Context, workspaceID uuid.UUID, since time.T
 		    COALESCE(AVG(latency_ms), 0),
 		    COUNT(*) FILTER (WHERE NOT success)
 		 FROM tool_invocations
-		 WHERE workspace_id = $1 AND created_at >= $2`,
-		workspaceID, since).Scan(&a.TotalRequests, &a.SuccessRate, &a.AvgLatencyMS, &a.ErrorCount)
+		 WHERE workspace_id = $1 AND created_at >= $2`+filter,
+		args...).Scan(&a.TotalRequests, &a.SuccessRate, &a.AvgLatencyMS, &a.ErrorCount)
 	if err != nil {
 		return AnalyticsSummary{}, fmt.Errorf("store: analytics summary: %w", err)
 	}
 	return a, nil
 }
 
-// RequestsPerDay returns request volume grouped by day.
-func (s *Store) RequestsPerDay(ctx context.Context, workspaceID uuid.UUID, since time.Time) ([]DailyPoint, error) {
+// RequestsPerDay returns request volume grouped by day, optionally scoped to a
+// single integration (Nil = all).
+func (s *Store) RequestsPerDay(ctx context.Context, workspaceID uuid.UUID, since time.Time, integrationID uuid.UUID) ([]DailyPoint, error) {
+	filter, fargs := invocationFilter(integrationID)
+	args := append([]any{workspaceID, since}, fargs...)
 	rows, err := s.pool.Query(ctx,
 		`SELECT date_trunc('day', created_at) AS day,
 		        COUNT(*),
 		        COUNT(*) FILTER (WHERE NOT success)
 		 FROM tool_invocations
-		 WHERE workspace_id = $1 AND created_at >= $2
+		 WHERE workspace_id = $1 AND created_at >= $2`+filter+`
 		 GROUP BY day ORDER BY day`,
-		workspaceID, since)
+		args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: requests per day: %w", err)
 	}
@@ -95,21 +111,25 @@ func (s *Store) RequestsPerDay(ctx context.Context, workspaceID uuid.UUID, since
 	return out, rows.Err()
 }
 
-// TopTools returns the most-invoked tools in a workspace.
-func (s *Store) TopTools(ctx context.Context, workspaceID uuid.UUID, since time.Time, limit int) ([]ToolUsage, error) {
+// TopTools returns the most-invoked tools in a workspace, optionally scoped to a
+// single integration (Nil = all).
+func (s *Store) TopTools(ctx context.Context, workspaceID uuid.UUID, since time.Time, limit int, integrationID uuid.UUID) ([]ToolUsage, error) {
 	if limit <= 0 {
 		limit = 10
 	}
-	rows, err := s.pool.Query(ctx,
+	filter, fargs := invocationFilter(integrationID)
+	args := append([]any{workspaceID, since}, fargs...)
+	args = append(args, limit)
+	query := fmt.Sprintf(
 		`SELECT tool_name,
 		        COUNT(*) AS requests,
 		        COALESCE(AVG(CASE WHEN success THEN 1.0 ELSE 0.0 END), 0) AS success_rate
 		 FROM tool_invocations
-		 WHERE workspace_id = $1 AND created_at >= $2
+		 WHERE workspace_id = $1 AND created_at >= $2%s
 		 GROUP BY tool_name
 		 ORDER BY requests DESC
-		 LIMIT $3`,
-		workspaceID, since, limit)
+		 LIMIT $%d`, filter, len(args))
+	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: top tools: %w", err)
 	}

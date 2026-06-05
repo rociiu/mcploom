@@ -253,13 +253,17 @@ func (s *Store) buildProvider(typ domain.AuthType, encrypted string, workspaceID
 // RecordInvocation persists analytics for a completed tool call. It is
 // best-effort: the runtime ignores the error so analytics never break a call.
 func (s *Store) RecordInvocation(ctx context.Context, inv domain.ToolInvocation) {
-	var toolID any
-	if inv.ToolID != uuid.Nil {
-		toolID = inv.ToolID
+	// Nil UUIDs map to SQL NULL (tool/key/integration may be absent or deleted).
+	nilable := func(id uuid.UUID) any {
+		if id == uuid.Nil {
+			return nil
+		}
+		return id
 	}
 	_, _ = s.pool.Exec(ctx,
 		`INSERT INTO tool_invocations
-		   (workspace_id, tool_id, tool_name, status_code, success, latency_ms, error)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		inv.WorkspaceID, toolID, inv.ToolName, inv.StatusCode, inv.Success, inv.LatencyMS, inv.Error)
+		   (workspace_id, tool_id, tool_name, status_code, success, latency_ms, error, key_id, integration_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		inv.WorkspaceID, nilable(inv.ToolID), inv.ToolName, inv.StatusCode, inv.Success, inv.LatencyMS, inv.Error,
+		nilable(inv.KeyID), nilable(inv.IntegrationID))
 }
