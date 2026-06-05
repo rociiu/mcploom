@@ -1,9 +1,9 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
-import { toolApi, type RunResult, type Tool } from "@/lib/api";
+import { integrationApi, toolApi, type RunResult, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@/components/ui";
 import { SchemaForm, hasObjectProperties } from "@/components/schema-form";
@@ -18,12 +18,19 @@ export default function PlaygroundPage() {
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [filterIntegration, setFilterIntegration] = useState("");
 
   // Debounce the combobox search so each keystroke doesn't trigger a refetch.
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
+
+  const integrations = useQuery({
+    queryKey: ["integrations", ws, "playground-filter"],
+    queryFn: () => integrationApi.list(ws!, { limit: 500 }),
+    enabled: !!ws,
+  });
 
   const { data, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["tools", ws, "playground", debouncedSearch],
@@ -35,7 +42,11 @@ export default function PlaygroundPage() {
     enabled: !!ws,
   });
 
-  const allTools = useMemo(() => data?.pages.flatMap((p) => p.tools) ?? [], [data]);
+  const allTools = useMemo(() => {
+    let tools = data?.pages.flatMap((p) => p.tools) ?? [];
+    if (filterIntegration) tools = tools.filter((t) => t.integration_id === filterIntegration);
+    return tools;
+  }, [data, filterIntegration]);
 
   const [selected, setSelected] = useState<Tool | null>(null);
   const [mode, setMode] = useState<"form" | "json">("form");
@@ -87,6 +98,18 @@ export default function PlaygroundPage() {
         <Card>
           <CardHeader><CardTitle>Request</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {integrations.data?.integrations && integrations.data.integrations.length > 0 && (
+              <select
+                className="w-full rounded-[var(--radius)] border bg-transparent px-3 py-2 text-sm"
+                value={filterIntegration}
+                onChange={(e) => setFilterIntegration(e.target.value)}
+              >
+                <option value="">All integrations</option>
+                {integrations.data.integrations.map((i) => (
+                  <option key={i.id} value={i.id}>{i.name}</option>
+                ))}
+              </select>
+            )}
             <ToolCombobox
               tools={allTools}
               selected={selected}
