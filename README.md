@@ -12,7 +12,7 @@ endpoint that Claude, Cursor, Codex, and other agents can use immediately.
 [![Go 1.25](https://img.shields.io/badge/go-1.25-00ADD8.svg)](go.mod)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[Quickstart](#quickstart) · [Architecture](docs/architecture.md) · [Docs](docs/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://rociiu.github.io/mcploom/) · [Quickstart](#quickstart) · [Architecture](docs/architecture.md) · [Docs](docs/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
