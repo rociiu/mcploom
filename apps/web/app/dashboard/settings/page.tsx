@@ -387,7 +387,7 @@ function EndpointKeys({ wsID }: { wsID: string }) {
           onSubmit={(e) => { e.preventDefault(); create.mutate(name.trim() || "default"); }}
         >
           <Input placeholder="Key name (e.g. claude-desktop)" value={name} onChange={(e) => setName(e.target.value)} />
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" className="min-w-24 shrink-0 whitespace-nowrap" disabled={create.isPending}>
             {create.isPending ? <Spinner /> : "Create key"}
           </Button>
         </form>
