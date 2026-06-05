@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Trash2, ArrowRight } from "lucide-react";
+import { Trash2, ArrowRight } from "lucide-react";
 import { auditApi, teamApi, workspaceApi, type AuditLog, type Role } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Spinner } from "@/components/ui";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, CopyButton, Input, Spinner } from "@/components/ui";
 
 const ACTIVITY_PAGE_SIZE = 50;
 
@@ -64,10 +64,7 @@ export default function SettingsPage() {
                 <code className="flex-1 truncate rounded-[var(--radius)] border bg-[var(--color-muted)] px-3 py-2 text-sm">
                   {endpoint.data?.url}
                 </code>
-                <Button variant="outline" size="icon" aria-label="Copy"
-                  onClick={() => endpoint.data && navigator.clipboard.writeText(endpoint.data.url)}>
-                  <Copy className="h-4 w-4" />
-                </Button>
+                {endpoint.data && <CopyButton text={endpoint.data.url} />}
               </div>
               <div className="flex items-center justify-between">
                 <Badge tone={endpoint.data?.endpoint.enabled ? "success" : "danger"}>
@@ -270,10 +267,7 @@ function Team({ wsID }: { wsID: string }) {
                 <p className="text-xs font-medium">Share this invite link (no email is sent):</p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 truncate rounded bg-[var(--color-muted)] px-2 py-1 text-xs">{inviteLink}</code>
-                  <Button variant="outline" size="icon" aria-label="Copy invite link"
-                    onClick={() => navigator.clipboard.writeText(inviteLink)}>
-                    <Copy className="h-4 w-4" />
-                  </Button>
+                  <CopyButton text={inviteLink} />
                   <Button variant="ghost" size="sm" onClick={() => setInviteLink(null)}>Done</Button>
                 </div>
               </div>
@@ -381,10 +375,7 @@ function EndpointKeys({ wsID }: { wsID: string }) {
             <p className="text-xs font-medium">Copy this key now — it will not be shown again.</p>
             <div className="flex items-center gap-2">
               <code className="flex-1 truncate rounded bg-[var(--color-muted)] px-2 py-1 text-sm">{freshToken}</code>
-              <Button variant="outline" size="icon" aria-label="Copy key"
-                onClick={() => navigator.clipboard.writeText(freshToken)}>
-                <Copy className="h-4 w-4" />
-              </Button>
+              <CopyButton text={freshToken} />
               <Button variant="ghost" size="sm" onClick={() => setFreshToken(null)}>Done</Button>
             </div>
           </div>

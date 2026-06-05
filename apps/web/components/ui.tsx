@@ -13,6 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { Copy, Check } from "lucide-react";
 
 /* Button */
 const buttonVariants = cva(
@@ -191,5 +192,30 @@ export function Spinner({ className }: { className?: string }) {
         className,
       )}
     />
+  );
+}
+
+/* CopyButton — shows "Copied" feedback for 2s after successful copy */
+
+export function CopyButton({ text, className, ...props }: { text: string; className?: string } & Omit<ButtonProps, "onClick">) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className={className}
+      onClick={handleCopy}
+      aria-label={copied ? "Copied" : "Copy"}
+      {...props}
+    >
+      {copied ? <Check className="h-4 w-4 text-[var(--color-success)]" /> : <Copy className="h-4 w-4" />}
+    </Button>
   );
 }

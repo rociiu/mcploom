@@ -2,10 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Copy, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { workspaceApi } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@/components/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, CopyButton, Spinner } from "@/components/ui";
 
 export default function OverviewPage() {
   const { activeWorkspace } = useSession();
@@ -74,14 +74,7 @@ export default function OverviewPage() {
                 <code className="min-w-0 flex-1 truncate rounded-[var(--radius)] border bg-[var(--color-muted)] px-3 py-2 text-sm">
                   {endpointURL}
                 </code>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Copy endpoint URL"
-                  onClick={() => navigator.clipboard.writeText(endpointURL)}
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
+                <CopyButton text={endpointURL} />
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
@@ -118,15 +111,7 @@ function UsageBlock({ title, description, code }: { title: string; description: 
           <h3 className="text-sm font-medium">{title}</h3>
           <p className="mt-1 text-xs leading-5 text-[var(--color-muted-fg)]">{description}</p>
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 shrink-0 bg-[var(--color-card)]"
-          aria-label={`Copy ${title}`}
-          onClick={() => navigator.clipboard.writeText(code)}
-        >
-          <Copy className="h-4 w-4" />
-        </Button>
+        <CopyButton text={code} className="h-8 w-8 shrink-0 bg-[var(--color-card)]" />
       </div>
       <pre className="mt-3 max-h-56 overflow-x-auto rounded-[var(--radius)] border bg-[var(--color-card)] p-3 text-xs leading-5">
         <code>{code}</code>
