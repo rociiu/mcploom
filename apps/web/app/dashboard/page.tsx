@@ -87,7 +87,7 @@ export default function OverviewPage() {
         <CardContent>
           {timeseries.isLoading ? (
             <Spinner />
-          ) : timeseries.data?.timeseries.length ? (
+          ) : timeseries.data?.timeseries?.length ? (
             <RequestsChart points={timeseries.data.timeseries} />
           ) : (
             <p className="text-sm text-[var(--color-muted-fg)]">No request history yet.</p>
@@ -98,7 +98,7 @@ export default function OverviewPage() {
       <Card>
         <CardHeader><CardTitle>Most used tools</CardTitle></CardHeader>
         <CardContent>
-          {top.data?.top_tools.length ? (
+          {top.data?.top_tools?.length ? (
             <ul className="divide-y">
               {top.data.top_tools.map((t) => (
                 <li key={t.tool_name} className="flex items-center justify-between py-2.5 text-sm">

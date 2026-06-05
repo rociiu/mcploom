@@ -84,7 +84,7 @@ func (s *Store) RequestsPerDay(ctx context.Context, workspaceID uuid.UUID, since
 	}
 	defer rows.Close()
 
-	var out []DailyPoint
+	out := []DailyPoint{}
 	for rows.Next() {
 		var p DailyPoint
 		if err := rows.Scan(&p.Day, &p.Requests, &p.Errors); err != nil {
@@ -115,7 +115,7 @@ func (s *Store) TopTools(ctx context.Context, workspaceID uuid.UUID, since time.
 	}
 	defer rows.Close()
 
-	var out []ToolUsage
+	out := []ToolUsage{}
 	for rows.Next() {
 		var u ToolUsage
 		if err := rows.Scan(&u.ToolName, &u.Requests, &u.SuccessRate); err != nil {
@@ -145,7 +145,7 @@ func (s *Store) UsageByKey(ctx context.Context, workspaceID uuid.UUID, since tim
 	}
 	defer rows.Close()
 
-	var out []UsageByKey
+	out := []UsageByKey{}
 	for rows.Next() {
 		var u UsageByKey
 		if err := rows.Scan(&u.KeyID, &u.KeyPrefix, &u.TotalCalls, &u.ErrorCount, &u.SuccessRate, &u.AvgLatencyMS); err != nil {
@@ -173,7 +173,7 @@ func (s *Store) UsageByTool(ctx context.Context, workspaceID uuid.UUID, since ti
 	}
 	defer rows.Close()
 
-	var out []ToolUsage
+	out := []ToolUsage{}
 	for rows.Next() {
 		var u ToolUsage
 		var avgLatency float64
@@ -191,7 +191,7 @@ func (s *Store) CheckErrorSpike(ctx context.Context, workspaceID uuid.UUID, wind
 	since := time.Now().UTC().Add(-window)
 	threshold := 1.0 - errorRateThreshold
 
-	var alerts []Alert
+	alerts := []Alert{}
 
 	keyRows, kerr := s.pool.Query(ctx,
 		`SELECT k.id, k.key_prefix,
