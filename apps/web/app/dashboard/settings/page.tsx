@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Trash2, ArrowRight } from "lucide-react";
 import { auditApi, teamApi, workspaceApi, type AuditLog, type Role } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
@@ -110,7 +110,15 @@ export default function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Activity</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Activity</CardTitle>
+          <a
+            href="/dashboard/activity"
+            className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-muted-fg)] hover:text-[var(--color-fg)]"
+          >
+            View all <ArrowRight className="h-4 w-4" />
+          </a>
+        </CardHeader>
         <CardContent>
           {activity.isLoading ? (
             <Spinner />
