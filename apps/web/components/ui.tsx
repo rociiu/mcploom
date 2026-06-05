@@ -3,11 +3,15 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import {
   forwardRef,
+  useEffect,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type HTMLAttributes,
   type LabelHTMLAttributes,
+  type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 /* Button */
@@ -109,6 +113,72 @@ export function Badge({
       )}
       {...props}
     />
+  );
+}
+
+/* Dialog (modal) — accessible, dependency-free, portal-rendered. */
+export function Dialog({
+  open,
+  onClose,
+  children,
+  className,
+  labelledBy,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+  labelledBy?: string;
+}) {
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setShown(false);
+      return;
+    }
+    const raf = requestAnimationFrame(() => setShown(true));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 pt-[10vh] sm:items-center sm:pt-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={labelledBy}
+    >
+      <div
+        className={cn(
+          "fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-150",
+          shown ? "opacity-100" : "opacity-0",
+        )}
+        aria-hidden
+        onClick={onClose}
+      />
+      <div
+        className={cn(
+          "relative z-10 w-full max-w-md rounded-[calc(var(--radius)+4px)] border bg-[var(--color-card)] shadow-2xl transition-all duration-150",
+          shown ? "translate-y-0 scale-100 opacity-100" : "translate-y-2 scale-[0.98] opacity-0",
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

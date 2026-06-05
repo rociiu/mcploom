@@ -30,6 +30,11 @@ semantic versioning once it reaches 1.0.
 - Docker-first local development; CI (gofmt/vet/test + frontend typecheck/test/build).
 
 ### Changed
+- Redesigned workspace creation: a proper sidebar **workspace switcher** (dropdown
+  with active indicator), a focused **create-workspace modal** with a live MCP
+  endpoint preview, and a full-screen **first-run onboarding** for new users —
+  replacing the easy-to-miss inline sidebar form. Adds a reusable `Dialog`
+  primitive.
 - Repositioned as a **fully open-source, self-hosted** service (MIT) with no
   managed or paid edition. Removed the `/pricing` page and pricing/waitlist
   references; marketing and docs now reflect self-hosting only.

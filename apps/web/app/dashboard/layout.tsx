@@ -5,8 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LayoutDashboard, Plug, Wrench, FlaskConical, Settings, LogOut, Menu } from "lucide-react";
 import { useSession } from "@/lib/session";
-import { workspaceApi } from "@/lib/api";
-import { Button, Input, Spinner } from "@/components/ui";
+import { Button, Spinner } from "@/components/ui";
+import { WorkspaceSwitcher, FirstWorkspaceOnboarding } from "@/components/workspace-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ const nav = [
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, logout } = useSession();
+  const { user, workspaces, loading, logout } = useSession();
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -33,6 +33,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (loading || !user) {
     return <div className="grid min-h-screen place-items-center"><Spinner className="h-6 w-6" /></div>;
+  }
+
+  // First-run: no workspace yet → show a clear, full-screen onboarding instead
+  // of the dashboard chrome with an easy-to-miss sidebar form.
+  if (workspaces.length === 0) {
+    return <FirstWorkspaceOnboarding />;
   }
 
   return (
@@ -100,69 +106,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
         <div className="mx-auto max-w-5xl px-6 py-8">{children}</div>
       </main>
-    </div>
-  );
-}
-
-function WorkspaceSwitcher() {
-  const { workspaces, activeWorkspace, setActiveWorkspace, refresh } = useSession();
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function create() {
-    if (!name.trim()) return;
-    setBusy(true);
-    try {
-      const { workspace } = await workspaceApi.create(name.trim());
-      await refresh();
-      setActiveWorkspace(workspace);
-      setName("");
-      setCreating(false);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (workspaces.length === 0 || creating) {
-    return (
-      <div className="space-y-2 rounded-[var(--radius)] border p-3">
-        <p className="text-xs text-[var(--color-muted-fg)]">
-          {workspaces.length === 0 ? "Create your first workspace" : "New workspace"}
-        </p>
-        <Input placeholder="Acme Inc" value={name} onChange={(e) => setName(e.target.value)} />
-        <div className="flex gap-2">
-          <Button size="sm" className="flex-1" onClick={create} disabled={busy}>
-            {busy ? <Spinner /> : "Create"}
-          </Button>
-          {workspaces.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="rounded-[var(--radius)] border p-2">
-      <select
-        className="w-full bg-transparent px-1 py-1 text-sm focus:outline-none"
-        value={activeWorkspace?.id ?? ""}
-        onChange={(e) => {
-          const ws = workspaces.find((w) => w.id === e.target.value);
-          if (ws) setActiveWorkspace(ws);
-        }}
-      >
-        {workspaces.map((w) => (
-          <option key={w.id} value={w.id}>{w.name}</option>
-        ))}
-      </select>
-      <button
-        className="mt-1 w-full px-1 text-left text-xs text-[var(--color-primary)] hover:underline"
-        onClick={() => setCreating(true)}
-      >
-        + New workspace
-      </button>
     </div>
   );
 }
