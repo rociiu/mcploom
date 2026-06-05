@@ -187,38 +187,41 @@ function IntegrationRow({
 
   return (
     <Card>
-      {/* Header row: click to expand the tool list. */}
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-3 px-5 py-4 text-left"
-      >
-        <ChevronRight className={cn("h-4 w-4 shrink-0 text-[var(--color-muted-fg)] transition-transform", open && "rotate-90")} />
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius)] bg-[var(--color-muted)] text-[var(--color-muted-fg)]">
-          <Plug className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate font-medium">{i.name}</span>
-            <Badge tone="primary">{i.source_type}</Badge>
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--color-muted-fg)]">
-            <span className="inline-flex items-center gap-1">
-              <Wrench className="h-3 w-3" />
-              {toolsLoading ? "…" : `${tools.length} tool${tools.length === 1 ? "" : "s"} · ${enabled} enabled`}
+      {/* Header row: a toggle button on the left, action buttons as siblings
+          (never nested inside the toggle — that would be invalid HTML). */}
+      <div className="flex items-center gap-3 px-5 py-4">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <ChevronRight className={cn("h-4 w-4 shrink-0 text-[var(--color-muted-fg)] transition-transform", open && "rotate-90")} />
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius)] bg-[var(--color-muted)] text-[var(--color-muted-fg)]">
+            <Plug className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-medium">{i.name}</span>
+              <Badge tone="primary">{i.source_type}</Badge>
             </span>
-            {i.base_url && (
-              <span className="inline-flex max-w-[20rem] items-center gap-1 truncate">
-                <Globe className="h-3 w-3 shrink-0" />
-                <span className="truncate">{i.base_url}</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--color-muted-fg)]">
+              <span className="inline-flex items-center gap-1">
+                <Wrench className="h-3 w-3" />
+                {toolsLoading ? "…" : `${tools.length} tool${tools.length === 1 ? "" : "s"} · ${enabled} enabled`}
               </span>
-            )}
-            {synced && (
-              <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />synced {synced}</span>
-            )}
-          </div>
-        </div>
-        <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              {i.base_url && (
+                <span className="inline-flex max-w-[20rem] items-center gap-1 truncate">
+                  <Globe className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{i.base_url}</span>
+                </span>
+              )}
+              {synced && (
+                <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />synced {synced}</span>
+              )}
+            </span>
+          </span>
+        </button>
+        <span className="flex shrink-0 items-center gap-1">
           {i.spec_url && (
             <Button
               variant="ghost" size="icon"
@@ -236,7 +239,7 @@ function IntegrationRow({
             <Trash2 className="h-4 w-4 text-[var(--color-danger)]" />
           </Button>
         </span>
-      </button>
+      </div>
 
       {/* Expanded: the integration's tools. */}
       {open && (
