@@ -30,6 +30,9 @@ semantic versioning once it reaches 1.0.
 - Docker-first local development; CI (gofmt/vet/test + frontend typecheck/test/build).
 
 ### Changed
+- Reworked the **integrations list** into searchable, expandable cards: each
+  shows its source type, base URL, tool count (total/enabled), and last-synced
+  time, and expands to list its tools inline — instead of a single flat row.
 - Overview analytics can now be **filtered by integration** (a selector on the
   dashboard; `?integration_id=` on the summary/timeseries/top-tools endpoints).
   Invocations are attributed to their integration at write time. Also fixed
