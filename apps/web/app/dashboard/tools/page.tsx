@@ -1,9 +1,9 @@
 "use client";
 
-import { useInfiniteQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Trash2, Settings2 } from "lucide-react";
-import { toolApi, type Tool } from "@/lib/api";
+import { integrationApi, toolApi, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, Input, Spinner } from "@/components/ui";
@@ -22,8 +22,20 @@ export default function ToolsPage() {
   const toast = useToast();
 
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [filterIntegration, setFilterIntegration] = useState("");
   const [filterTag, setFilterTag] = useState("");
   const [filterToolSet, setFilterToolSet] = useState("");
+
+  useEffect(() => {
+    const integrationID = new URLSearchParams(window.location.search).get("integration_id");
+    if (integrationID) setFilterIntegration(integrationID);
+  }, []);
+
+  const integrations = useQuery({
+    queryKey: ["integrations", ws, "tools-filter"],
+    queryFn: () => integrationApi.list(ws!, { limit: 500 }),
+    enabled: !!ws,
+  });
 
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["tools", ws, "pages"],
@@ -51,6 +63,10 @@ export default function ToolsPage() {
   });
 
   const allTools = useMemo(() => data?.pages.flatMap((p) => p.tools) ?? [], [data]);
+  const integrationOptions = integrations.data?.integrations ?? [];
+  const integrationNames = useMemo(() => {
+    return new Map(integrationOptions.map((i) => [i.id, i.name]));
+  }, [integrationOptions]);
 
   const toolSets = useMemo(() => {
     const seen = new Set<string>();
@@ -68,11 +84,12 @@ export default function ToolsPage() {
     return allTools.filter((t) => {
       if (filterMode === "enabled" && !t.enabled) return false;
       if (filterMode === "disabled" && t.enabled) return false;
+      if (filterIntegration && t.integration_id !== filterIntegration) return false;
       if (filterTag && !t.tags?.includes(filterTag)) return false;
       if (filterToolSet && t.tool_set !== filterToolSet) return false;
       return true;
     });
-  }, [allTools, filterMode, filterTag, filterToolSet]);
+  }, [allTools, filterMode, filterIntegration, filterTag, filterToolSet]);
 
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;
 
@@ -93,6 +110,16 @@ export default function ToolsPage() {
             </Button>
           ))}
         </div>
+        {integrationOptions.length > 0 && (
+          <select
+            className="rounded-[var(--radius)] border bg-[var(--color-bg)] px-2 py-1 text-sm"
+            value={filterIntegration}
+            onChange={(e) => setFilterIntegration(e.target.value)}
+          >
+            <option value="">All integrations</option>
+            {integrationOptions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+          </select>
+        )}
         {toolSets.length > 0 && (
           <select
             className="rounded-[var(--radius)] border bg-[var(--color-bg)] px-2 py-1 text-sm"
@@ -113,8 +140,8 @@ export default function ToolsPage() {
             {allTags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
           </select>
         )}
-        {(filterToolSet || filterTag || filterMode !== "all") && (
-          <Button size="sm" variant="ghost" onClick={() => { setFilterMode("all"); setFilterTag(""); setFilterToolSet(""); }}>
+        {(filterIntegration || filterToolSet || filterTag || filterMode !== "all") && (
+          <Button size="sm" variant="ghost" onClick={() => { setFilterMode("all"); setFilterIntegration(""); setFilterTag(""); setFilterToolSet(""); }}>
             Clear filters
           </Button>
         )}
@@ -129,6 +156,7 @@ export default function ToolsPage() {
             <ToolRow
               key={t.id}
               tool={t}
+              integrationName={integrationNames.get(t.integration_id)}
               allTags={allTags}
               onUpdate={(patch) => update.mutate({ id: t.id, patch })}
               onDelete={() => {
@@ -157,11 +185,13 @@ export default function ToolsPage() {
 
 function ToolRow({
   tool,
+  integrationName,
   allTags,
   onUpdate,
   onDelete,
 }: {
   tool: Tool;
+  integrationName?: string;
   allTags: string[];
   onUpdate: (p: Partial<Pick<Tool, "name" | "description" | "enabled" | "tags" | "tool_set" | "response_shape" | "retry">>) => void;
   onDelete: () => void;
@@ -194,6 +224,7 @@ function ToolRow({
             <code className="font-medium">{tool.name}</code>
             <p className="truncate text-sm text-[var(--color-muted-fg)]">{tool.description || tool.path_template}</p>
           </div>
+          {integrationName && <Badge tone="neutral">{integrationName}</Badge>}
           {tool.tool_set && <Badge tone="neutral">{tool.tool_set}</Badge>}
           {tool.tags?.map((tag) => (
             <Badge key={tag} tone="primary" className="text-xs">{tag}</Badge>

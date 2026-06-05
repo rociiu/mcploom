@@ -274,7 +274,7 @@ function IntegrationRow({
                 ))}
               </ul>
               <div className="mt-2 flex justify-end">
-                <Link href="/dashboard/tools" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-primary)] hover:underline">
+                <Link href={`/dashboard/tools?integration_id=${i.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-primary)] hover:underline">
                   Manage in Tools <ArrowUpRight className="h-3 w-3" />
                 </Link>
               </div>
