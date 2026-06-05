@@ -22,6 +22,7 @@ export default function ToolsPage() {
   const qc = useQueryClient();
   const toast = useToast();
 
+  const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [filterIntegration, setFilterIntegration] = useState("");
   const [filterTag, setFilterTag] = useState("");
@@ -82,15 +83,17 @@ export default function ToolsPage() {
   }, [allTools]);
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return allTools.filter((t) => {
       if (filterMode === "enabled" && !t.enabled) return false;
       if (filterMode === "disabled" && t.enabled) return false;
       if (filterIntegration && t.integration_id !== filterIntegration) return false;
       if (filterTag && !t.tags?.includes(filterTag)) return false;
       if (filterToolSet && t.tool_set !== filterToolSet) return false;
+      if (q && !t.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [allTools, filterMode, filterIntegration, filterTag, filterToolSet]);
+  }, [allTools, search, filterMode, filterIntegration, filterTag, filterToolSet]);
 
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;
 
@@ -104,6 +107,12 @@ export default function ToolsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        <Input
+          className="w-56"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search tool name…"
+        />
         <div className="flex gap-1">
           {(["all", "enabled", "disabled"] as FilterMode[]).map((m) => (
             <Button key={m} size="sm" variant={filterMode === m ? "primary" : "outline"} onClick={() => setFilterMode(m)}>
@@ -141,8 +150,8 @@ export default function ToolsPage() {
             {allTags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
           </select>
         )}
-        {(filterIntegration || filterToolSet || filterTag || filterMode !== "all") && (
-          <Button size="sm" variant="ghost" onClick={() => { setFilterMode("all"); setFilterIntegration(""); setFilterTag(""); setFilterToolSet(""); }}>
+        {(search || filterIntegration || filterToolSet || filterTag || filterMode !== "all") && (
+          <Button size="sm" variant="ghost" onClick={() => { setSearch(""); setFilterMode("all"); setFilterIntegration(""); setFilterTag(""); setFilterToolSet(""); }}>
             Clear filters
           </Button>
         )}
