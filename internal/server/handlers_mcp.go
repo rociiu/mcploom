@@ -10,23 +10,28 @@ import (
 	"github.com/mcploom/mcploom/internal/store"
 )
 
-// handleMCP is the public, multi-tenant MCP endpoint. It maps the path segment
-// {slug} to a workspace, verifies the workspace's MCP endpoint is enabled, and
+// handleMCP is the public, multi-tenant MCP endpoint. It maps the opaque path
+// token to a workspace, verifies the workspace's MCP endpoint is enabled, and
 // delegates to that workspace's cached mcp-go streamable HTTP handler.
 //
 // A single MCPLoom process serves every workspace here — there is no per-tenant
 // MCP server process. The runtime builds and caches one mcp-go server per
 // workspace and rebuilds it when tools change.
 func (s *Server) handleMCP(c *gin.Context) {
-	slug := c.Param("slug")
+	pathID := c.Param("endpointID")
+	publicID := endpointPublicIDFromPathID(pathID)
 
-	ws, err := s.store.GetWorkspaceBySlug(c.Request.Context(), slug)
+	ws, err := s.store.GetWorkspaceByEndpointPublicID(c.Request.Context(), publicID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "unknown MCP endpoint"})
 			return
 		}
 		serverError(c, err)
+		return
+	}
+	if slug := endpointSlugFromPathID(pathID); slug != "" && slug != ws.Slug {
+		c.JSON(http.StatusNotFound, gin.H{"error": "unknown MCP endpoint"})
 		return
 	}
 

@@ -49,7 +49,7 @@ func (s *Server) handleCreateWorkspace(c *gin.Context) {
 	}
 
 	slug := slugify(req.Name) + "-" + randomToken(3)
-	publicID := randomToken(12)
+	publicID := randomToken(24)
 
 	ws, err := s.store.CreateWorkspace(c.Request.Context(), strings.TrimSpace(req.Name), slug, currentUser(c), publicID)
 	if err != nil {
@@ -75,7 +75,7 @@ func (s *Server) handleGetEndpoint(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"endpoint": endpoint,
-		"url":      s.cfg.PublicBaseURL + "/mcp/" + ws.Slug,
+		"url":      s.cfg.PublicBaseURL + "/mcp/" + endpointPathID(ws.Slug, endpoint.PublicID),
 	})
 }
 
@@ -84,7 +84,7 @@ type updateEndpointRequest struct {
 }
 
 // handleUpdateEndpoint enables or disables a workspace's MCP endpoint. When
-// disabled, the public /mcp/{slug} handler rejects requests with 403; it reads
+// disabled, the public /mcp/{workspace-slug-endpoint-id} handler rejects requests with 403; it reads
 // the enabled flag from the database on every request, so the change takes
 // effect immediately without touching the runtime's per-workspace cache.
 func (s *Server) handleUpdateEndpoint(c *gin.Context) {
@@ -123,4 +123,29 @@ func randomToken(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+func endpointPathID(workspaceSlug, publicID string) string {
+	workspaceSlug = strings.Trim(strings.TrimSpace(workspaceSlug), "-")
+	publicID = strings.TrimSpace(publicID)
+	if workspaceSlug == "" {
+		return publicID
+	}
+	return workspaceSlug + "-" + publicID
+}
+
+func endpointPublicIDFromPathID(pathID string) string {
+	pathID = strings.TrimSpace(pathID)
+	if i := strings.LastIndex(pathID, "-"); i >= 0 && i < len(pathID)-1 {
+		return pathID[i+1:]
+	}
+	return pathID
+}
+
+func endpointSlugFromPathID(pathID string) string {
+	pathID = strings.TrimSpace(pathID)
+	if i := strings.LastIndex(pathID, "-"); i > 0 && i < len(pathID)-1 {
+		return pathID[:i]
+	}
+	return ""
 }

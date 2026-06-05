@@ -193,8 +193,7 @@ func (s *Store) ListWorkspacesForUser(ctx context.Context, userID uuid.UUID) ([]
 	return out, rows.Err()
 }
 
-// GetWorkspaceBySlug returns a workspace by its slug (no membership check; used
-// by the public MCP endpoint, which authorizes via the endpoint's public_id).
+// GetWorkspaceBySlug returns a workspace by its human-readable slug.
 func (s *Store) GetWorkspaceBySlug(ctx context.Context, slug string) (domain.Workspace, error) {
 	var w domain.Workspace
 	err := s.pool.QueryRow(ctx,
@@ -205,6 +204,26 @@ func (s *Store) GetWorkspaceBySlug(ctx context.Context, slug string) (domain.Wor
 	}
 	if err != nil {
 		return domain.Workspace{}, fmt.Errorf("store: get workspace: %w", err)
+	}
+	return w, nil
+}
+
+// GetWorkspaceByEndpointPublicID returns the workspace behind an opaque public
+// MCP endpoint id. It has no membership check because it is used by the public
+// MCP surface, which authorizes via endpoint keys/OAuth after routing.
+func (s *Store) GetWorkspaceByEndpointPublicID(ctx context.Context, publicID string) (domain.Workspace, error) {
+	var w domain.Workspace
+	err := s.pool.QueryRow(ctx,
+		`SELECT w.id, w.name, w.slug, w.owner_id, w.created_at
+		 FROM workspaces w
+		 JOIN mcp_endpoints e ON e.workspace_id = w.id
+		 WHERE e.public_id = $1`, publicID).
+		Scan(&w.ID, &w.Name, &w.Slug, &w.OwnerID, &w.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Workspace{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.Workspace{}, fmt.Errorf("store: get workspace by endpoint: %w", err)
 	}
 	return w, nil
 }

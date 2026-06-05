@@ -152,7 +152,7 @@ func looksLikeJWT(tok string) bool {
 // authorization server. errCode (e.g. "invalid_token") is optional.
 func (s *Server) unauthorizedMCP(c *gin.Context, errCode string) {
 	if s.mcpAuth != nil {
-		metaURL := s.cfg.PublicBaseURL + "/.well-known/oauth-protected-resource/mcp/" + c.Param("slug")
+		metaURL := s.cfg.PublicBaseURL + "/.well-known/oauth-protected-resource/mcp/" + c.Param("endpointID")
 		challenge := fmt.Sprintf(`Bearer realm="mcploom", resource_metadata=%q`, metaURL)
 		if errCode != "" {
 			challenge += fmt.Sprintf(`, error=%q`, errCode)
@@ -173,9 +173,9 @@ func (s *Server) handleProtectedResourceMetadata(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "this MCP endpoint does not use OAuth"})
 		return
 	}
-	slug := c.Param("slug")
+	endpointID := c.Param("endpointID")
 	c.JSON(http.StatusOK, gin.H{
-		"resource":                 s.cfg.PublicBaseURL + "/mcp/" + slug,
+		"resource":                 s.cfg.PublicBaseURL + "/mcp/" + endpointID,
 		"authorization_servers":    []string{s.mcpAuth.Issuer()},
 		"bearer_methods_supported": []string{"header"},
 	})

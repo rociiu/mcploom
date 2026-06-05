@@ -7,13 +7,13 @@ import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
 import { Button, Dialog, Input, Label, Spinner } from "@/components/ui";
 
-/** Mirror of the backend slugify so users see a faithful endpoint preview. */
+/** Mirror of the backend slugify so users see the readable endpoint prefix. */
 function slugify(name: string): string {
   return name
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-+|-+$/g, "") || "workspace";
 }
 
 export function CreateWorkspaceDialog({
@@ -39,7 +39,6 @@ export function CreateWorkspaceDialog({
       setBusy(false);
     }
   }, [open]);
-
   const slug = slugify(name);
 
   async function submit() {
@@ -91,11 +90,11 @@ export function CreateWorkspaceDialog({
             aria-invalid={!!error}
           />
 
-          {/* Live endpoint preview so the slug isn't a surprise. */}
+          {/* The opaque endpoint suffix is generated server-side when the workspace is created. */}
           <div className="flex items-center gap-2 pt-1 text-xs text-[var(--color-muted-fg)]">
             <span className="shrink-0">MCP endpoint:</span>
             <code className="truncate rounded bg-[var(--color-muted)] px-1.5 py-0.5 font-mono">
-              /mcp/{slug || "your-workspace"}-<span className="opacity-60">••••</span>
+              /mcp/{slug}-<span className="opacity-60">••••••••••••••••••••••••</span>
             </code>
           </div>
 

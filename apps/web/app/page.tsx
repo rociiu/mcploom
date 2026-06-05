@@ -37,7 +37,7 @@ export default function Home() {
 
           <div className="mx-auto mt-14 max-w-lg rounded-[var(--radius)] border bg-[var(--color-card)] p-4 text-left font-mono text-sm shadow-sm">
             <div className="text-[var(--color-muted-fg)]">REST API → MCPLoom → Hosted MCP</div>
-            <div className="mt-2 text-[var(--color-primary)]">https://mcploom.example.com/mcp/acme-inc</div>
+            <div className="mt-2 text-[var(--color-primary)]">https://mcploom.example.com/mcp/acme-inc-ab12-7f5c9a2b</div>
             <div className="mt-1 text-[var(--color-muted-fg)]">→ Claude · Cursor · Codex · Agents</div>
           </div>
         </div>

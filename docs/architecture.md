@@ -3,7 +3,7 @@
 MCPLoom is a single Go process that exposes two HTTP surfaces:
 
 1. **Dashboard API** (`/api/v1/...`) — JSON, authenticated with a JWT session.
-2. **MCP endpoint** (`/mcp/{workspace_slug}`) — the public, multi-tenant MCP
+2. **MCP endpoint** (`/mcp/{workspace_slug}-{endpoint_id}`) — the public, multi-tenant MCP
    server consumed by agents.
 
 ```
@@ -11,7 +11,7 @@ MCPLoom is a single Go process that exposes two HTTP surfaces:
    Browser  ── JWT ─────▶│  Gin HTTP server (internal/server)        │
                          │   • auth + workspace-scoping middleware   │
                          │   • REST handlers (CRUD, import, run)     │
-   AI Agent ── MCP ─────▶│   • /mcp/:slug → MCP runtime              │
+   AI Agent ── MCP ─────▶│   • /mcp/:endpointID → MCP runtime        │
                          └───────────────┬──────────────────────────┘
                                          │
         ┌────────────────────────────────┼─────────────────────────────┐
@@ -82,8 +82,8 @@ filter, so cross-tenant access is structurally hard, not just discouraged.
 
 ## Request lifecycle: an MCP tool call
 
-1. Agent `POST /mcp/acme-inc-ab12` with a `tools/call` JSON-RPC request.
-2. `handleMCP` resolves the slug → workspace, checks the endpoint is enabled, and
+1. Agent `POST /mcp/acme-inc-ab12-7f5c9a2b4e8d1c0a9b6e3d2f` with a `tools/call` JSON-RPC request.
+2. `handleMCP` resolves the endpoint URL → workspace, checks the endpoint is enabled, and
    authorizes the caller (per-endpoint API key, or an OAuth 2.1 Bearer JWT
    verified by `mcpauth` when an issuer is configured).
 3. `Runtime.HandlerFor` returns the cached `mcp-go` server (building if needed),

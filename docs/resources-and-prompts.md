@@ -42,12 +42,12 @@ DELETE /api/v1/workspaces/{workspaceID}/resources/{resourceID}
 
 ```bash
 # discover
-curl -s $BASE/mcp/$SLUG -H 'Content-Type: application/json' \
+curl -s $BASE/mcp/$ENDPOINT_ID -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"resources/list","params":{}}'
 
 # read
-curl -s $BASE/mcp/$SLUG -H 'Content-Type: application/json' \
+curl -s $BASE/mcp/$ENDPOINT_ID -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":2,"method":"resources/read",
        "params":{"uri":"mcploom://config/regions"}}'
@@ -90,12 +90,12 @@ DELETE /api/v1/workspaces/{workspaceID}/prompts/{promptID}
 
 ```bash
 # discover
-curl -s $BASE/mcp/$SLUG -H 'Content-Type: application/json' \
+curl -s $BASE/mcp/$ENDPOINT_ID -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"prompts/list","params":{}}'
 
 # render with arguments
-curl -s $BASE/mcp/$SLUG -H 'Content-Type: application/json' \
+curl -s $BASE/mcp/$ENDPOINT_ID -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":2,"method":"prompts/get",
        "params":{"name":"summarize_order","arguments":{"order_id":"A-100"}}}'

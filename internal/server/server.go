@@ -152,13 +152,13 @@ func (s *Server) routes() {
 
 	// RFC 9728 protected-resource metadata for the MCP endpoint: lets MCP clients
 	// discover which authorization server to use. Served only when OAuth is on.
-	s.engine.GET("/.well-known/oauth-protected-resource/mcp/:slug", s.handleProtectedResourceMetadata)
+	s.engine.GET("/.well-known/oauth-protected-resource/mcp/:endpointID", s.handleProtectedResourceMetadata)
 
-	// Public MCP endpoint: https://host/mcp/{workspace_slug}. Rate limited per
-	// workspace slug.
+	// Public MCP endpoint: https://host/mcp/{endpointID}. Rate limited per
+	// endpoint id.
 	mcpRule := ratelimit.Rule{Limit: s.cfg.MCPRateLimitPerMin, Window: time.Minute}
-	s.engine.Any("/mcp/:slug",
-		s.rateLimit(mcpRule, func(c *gin.Context) string { return "mcp:" + c.Param("slug") }),
+	s.engine.Any("/mcp/:endpointID",
+		s.rateLimit(mcpRule, func(c *gin.Context) string { return "mcp:" + c.Param("endpointID") }),
 		s.handleMCP)
 
 	api := s.engine.Group("/api/v1")

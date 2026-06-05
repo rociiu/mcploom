@@ -3,8 +3,12 @@
 Once an integration is published, your workspace has a live MCP server at:
 
 ```
-{MCPLOOM_PUBLIC_BASE_URL}/mcp/{workspace_slug}
+{MCPLOOM_PUBLIC_BASE_URL}/mcp/{workspace_slug}-{endpoint_id}
 ```
+
+The path combines the human-readable workspace slug with an opaque random
+endpoint suffix. Fetch the exact URL from Settings → MCP endpoint or
+`GET /api/v1/workspaces/{workspaceID}/endpoint`.
 
 It speaks MCP over **streamable HTTP** (JSON-RPC 2.0). Every enabled tool in the
 workspace is advertised; calling one proxies to the upstream REST API with auth
@@ -21,7 +25,7 @@ or `?key=<key>`). A workspace with no keys is open. See
 When the operator has enabled OAuth (`MCPLOOM_MCP_OAUTH_ISSUER`), the endpoint is
 an OAuth 2.1 protected resource: MCP clients that support it discover the
 authorization server from the `WWW-Authenticate` challenge / the
-`/.well-known/oauth-protected-resource/mcp/{slug}` document and present a Bearer
+`/.well-known/oauth-protected-resource/mcp/{workspace_slug}-{endpoint_id}` document and present a Bearer
 JWT instead of a static key. Both modes work side by side.
 
 ## Quick check with curl
@@ -29,7 +33,7 @@ JWT instead of a static key. Both modes work side by side.
 List tools:
 
 ```bash
-curl -s http://localhost:8080/mcp/acme-inc-ab12 \
+curl -s http://localhost:8080/mcp/acme-inc-ab12-7f5c9a2b4e8d1c0a9b6e3d2f \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -38,7 +42,7 @@ curl -s http://localhost:8080/mcp/acme-inc-ab12 \
 Call a tool:
 
 ```bash
-curl -s http://localhost:8080/mcp/acme-inc-ab12 \
+curl -s http://localhost:8080/mcp/acme-inc-ab12-7f5c9a2b4e8d1c0a9b6e3d2f \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call",
@@ -52,7 +56,7 @@ curl -s http://localhost:8080/mcp/acme-inc-ab12 \
   "mcpServers": {
     "acme": {
       "type": "streamable-http",
-      "url": "http://localhost:8080/mcp/acme-inc-ab12",
+      "url": "http://localhost:8080/mcp/acme-inc-ab12-7f5c9a2b4e8d1c0a9b6e3d2f",
       "headers": { "Authorization": "Bearer mlk_your_key_here" }
     }
   }
@@ -69,7 +73,7 @@ In `~/.cursor/mcp.json` (or project `.cursor/mcp.json`):
 {
   "mcpServers": {
     "acme": {
-      "url": "http://localhost:8080/mcp/acme-inc-ab12",
+      "url": "http://localhost:8080/mcp/acme-inc-ab12-7f5c9a2b4e8d1c0a9b6e3d2f",
       "headers": { "Authorization": "Bearer mlk_your_key_here" }
     }
   }
@@ -99,4 +103,4 @@ see [resources-and-prompts.md](resources-and-prompts.md).
 
 - Disabled tools and disabled endpoints are not served.
 - Protect the endpoint with an access key (Settings → Access keys); a workspace
-  with no keys is open and reachable with just the slug.
+  with no keys is open and reachable with just the endpoint URL.

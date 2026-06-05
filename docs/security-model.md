@@ -40,13 +40,15 @@
 
 ## The public MCP endpoint
 
-- `/mcp/{slug}` is the agent-facing surface; it has no dashboard session.
+- `/mcp/{workspace_slug}-{endpoint_id}` is the agent-facing surface; it has no dashboard session.
+  The endpoint id suffix is an opaque random token stored as `mcp_endpoints.public_id`;
+  the workspace slug prefix is only for readability.
 - **Per-endpoint API keys** authenticate requests. Keys are high-entropy random
   tokens; only their SHA-256 hash is stored, and the plaintext is shown once at
   creation. Agents present a key as `Authorization: Bearer <key>` (or `X-MCP-Key`,
   or `?key=`). Keys can be created and revoked per workspace.
 - **Open vs enforced:** a workspace with no active keys is *open* (reachable with
-  just the slug) — creating the first key turns enforcement on. Set
+  just the endpoint URL) — creating the first key turns enforcement on. Set
   `MCPLOOM_MCP_REQUIRE_AUTH=true` to require a key even when none exist (managed
   posture). A presented key must always validate, so revoked keys are rejected.
 - The endpoint's `enabled` flag still gates access independently (`403` when off).
@@ -63,7 +65,7 @@ resource (RFC 9728), the model newer MCP clients expect:
   = `MCPLOOM_PUBLIC_BASE_URL`), and expiry. Symmetric/`none` algorithms are
   rejected; JWKS is cached and refreshed on key rotation.
 - A 401 carries a `WWW-Authenticate: Bearer … resource_metadata="…"` challenge
-  pointing at `GET /.well-known/oauth-protected-resource/mcp/{slug}`, whose
+  pointing at `GET /.well-known/oauth-protected-resource/mcp/{workspace_slug}-{endpoint_id}`, whose
   document advertises the authorization server — so a client can discover and
   complete the flow automatically.
 - Static endpoint keys keep working alongside OAuth (a credential with two `.`
@@ -98,8 +100,8 @@ the DNS-rebinding window, and rejects non-http(s) redirects.
 
 - Requests are rate limited with a fixed-window limiter (`internal/ratelimit`):
   **auth endpoints** (`/api/v1/auth/*`) per client IP, and the **public MCP
-  endpoint** (`/mcp/{slug}`) per workspace slug. Over-limit requests get `429`
-  with a `Retry-After` header.
+  endpoint** (`/mcp/{workspace_slug}-{endpoint_id}`) per endpoint URL. Over-limit
+  requests get `429` with a `Retry-After` header.
 - Backed by **Redis** when reachable (shared across replicas); falls back to an
   in-process limiter when no Redis is configured — so single-node deployments
   need no Redis.

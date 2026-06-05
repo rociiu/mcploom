@@ -48,7 +48,7 @@ authoritative reference; the loader lives in `internal/config/config.go`.
 |----------|---------|-------|
 | `MCPLOOM_RATELIMIT_ENABLED` | `true` | Master toggle. |
 | `MCPLOOM_RATELIMIT_AUTH_PER_MIN` | `20` | Per-client-IP cap on register/login (blunts credential stuffing). |
-| `MCPLOOM_RATELIMIT_MCP_PER_MIN` | `120` | Per-workspace cap on the `/mcp/:slug` endpoint. |
+| `MCPLOOM_RATELIMIT_MCP_PER_MIN` | `120` | Per-endpoint cap on the `/mcp/:endpointID` endpoint. |
 
 ## SSRF protection
 
@@ -69,7 +69,7 @@ See [security-model.md](security-model.md#the-public-mcp-endpoint) and
 | Variable | Default | Notes |
 |----------|---------|-------|
 | `MCPLOOM_MCP_REQUIRE_AUTH` | `false` | When `true`, every MCP request needs a valid endpoint key even for workspaces with none. When `false`, a workspace with no keys is open (creating the first key turns enforcement on). |
-| `MCPLOOM_MCP_OAUTH_ISSUER` | _(empty)_ | Set to make `/mcp/:slug` an OAuth 2.1 protected resource (RFC 9728): it accepts Bearer JWTs from this authorization server alongside static keys. Empty disables OAuth. |
+| `MCPLOOM_MCP_OAUTH_ISSUER` | _(empty)_ | Set to make `/mcp/:endpointID` an OAuth 2.1 protected resource (RFC 9728): it accepts Bearer JWTs from this authorization server alongside static keys. Empty disables OAuth. |
 | `MCPLOOM_MCP_OAUTH_AUDIENCE` | `MCPLOOM_PUBLIC_BASE_URL` | Expected `aud` claim on presented JWTs. |
 | `MCPLOOM_MCP_OAUTH_JWKS_URL` | _(discovered)_ | Override JWKS discovery; otherwise it is read from the issuer's well-known metadata. |
 

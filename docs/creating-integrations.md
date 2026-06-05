@@ -83,7 +83,7 @@ The MCP endpoint is provisioned and enabled when the workspace is created, so as
 soon as tools exist they are live at:
 
 ```
-{MCPLOOM_PUBLIC_BASE_URL}/mcp/{workspace_slug}
+{MCPLOOM_PUBLIC_BASE_URL}/mcp/{workspace_slug}-{endpoint_id}
 ```
 
 Fetch the exact URL with:
@@ -94,7 +94,7 @@ GET /api/v1/workspaces/{workspaceID}/endpoint
 
 You can take the endpoint offline at any time (Settings → MCP endpoint, or the
 API below) without deleting your tools — while disabled, agent requests to
-`/mcp/{slug}` are rejected with `403`:
+`/mcp/{workspace_slug}-{endpoint_id}` are rejected with `403`:
 
 ```http
 PATCH /api/v1/workspaces/{workspaceID}/endpoint

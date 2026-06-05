@@ -151,6 +151,15 @@ func TestEndToEndFlow(t *testing.T) {
 	ws := wsResp["workspace"].(map[string]any)
 	wsID := ws["id"].(string)
 	slug := ws["slug"].(string)
+	endpoint := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID))
+	publicID := endpoint["endpoint"].(map[string]any)["public_id"].(string)
+	if publicID == "" || publicID == slug {
+		t.Fatalf("endpoint public_id = %q, workspace slug = %q", publicID, slug)
+	}
+	endpointID := endpointPathID(slug, publicID)
+	if got := endpoint["url"].(string); got != ts.URL+"/mcp/"+endpointID {
+		t.Fatalf("endpoint url = %q, want %q", got, ts.URL+"/mcp/"+endpointID)
+	}
 
 	// 3. Create an integration pointing at the fake upstream.
 	intResp := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID), map[string]any{
@@ -198,7 +207,7 @@ func TestEndToEndFlow(t *testing.T) {
 	}
 
 	// 7. Hit the public MCP endpoint: list tools via JSON-RPC.
-	mcpURL := ts.URL + "/mcp/" + slug
+	mcpURL := ts.URL + "/mcp/" + endpointID
 	listReq := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
 	req, _ := http.NewRequest("POST", mcpURL, bytes.NewReader([]byte(listReq)))
 	req.Header.Set("Content-Type", "application/json")
@@ -335,9 +344,11 @@ func TestEndpointEnableDisable(t *testing.T) {
 	ws := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Toggle WS"})["workspace"].(map[string]any)
 	wsID := ws["id"].(string)
 	slug := ws["slug"].(string)
+	publicID := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID))["endpoint"].(map[string]any)["public_id"].(string)
+	endpointID := endpointPathID(slug, publicID)
 
 	mcpList := func() int {
-		req, _ := http.NewRequest("POST", base+"/mcp/"+slug,
+		req, _ := http.NewRequest("POST", base+"/mcp/"+endpointID,
 			bytes.NewReader([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
@@ -353,6 +364,18 @@ func TestEndpointEnableDisable(t *testing.T) {
 	if got := mcpList(); got != http.StatusOK {
 		t.Fatalf("enabled endpoint: expected 200, got %d", got)
 	}
+	req, _ := http.NewRequest("POST", base+"/mcp/wrong-prefix-"+publicID,
+		bytes.NewReader([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("wrong-prefix mcp list: %v", err)
+	}
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("wrong-prefix endpoint: expected 404, got %d", resp.StatusCode)
+	}
+	resp.Body.Close()
 
 	// Disable -> 403.
 	dis := c.do("PATCH", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID), map[string]any{"enabled": false})
@@ -382,10 +405,12 @@ func TestMCPEndpointKeyAuth(t *testing.T) {
 	ws := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Keys WS"})["workspace"].(map[string]any)
 	wsID := ws["id"].(string)
 	slug := ws["slug"].(string)
+	publicID := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID))["endpoint"].(map[string]any)["public_id"].(string)
+	endpointID := endpointPathID(slug, publicID)
 
 	// mcpStatus issues a tools/list with an optional endpoint key.
 	mcpStatus := func(key string) int {
-		req, _ := http.NewRequest("POST", base+"/mcp/"+slug,
+		req, _ := http.NewRequest("POST", base+"/mcp/"+endpointID,
 			bytes.NewReader([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
@@ -1001,6 +1026,8 @@ func TestMCPProtectedResourceOAuth(t *testing.T) {
 	wsResp := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme"})
 	wsID := wsResp["workspace"].(map[string]any)["id"].(string)
 	slug := wsResp["workspace"].(map[string]any)["slug"].(string)
+	publicID := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/endpoint", wsID))["endpoint"].(map[string]any)["public_id"].(string)
+	endpointID := endpointPathID(slug, publicID)
 	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
 		map[string]any{"name": "API"})["integration"].(map[string]any)["id"].(string)
 	c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s/import", wsID, intID),
@@ -1008,7 +1035,7 @@ func TestMCPProtectedResourceOAuth(t *testing.T) {
           "servers":[{"url":"https://api.acme.test"}],
           "paths":{"/me":{"get":{"summary":"me","responses":{"200":{"description":"ok"}}}}}}`})
 
-	mcpURL := ts.URL + "/mcp/" + slug
+	mcpURL := ts.URL + "/mcp/" + endpointID
 	listBody := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
 	rpc := func(authz string) *http.Response {
 		req, _ := http.NewRequest("POST", mcpURL, bytes.NewReader([]byte(listBody)))
@@ -1036,7 +1063,7 @@ func TestMCPProtectedResourceOAuth(t *testing.T) {
 	}
 
 	// 2. Protected-resource metadata advertises the authorization server.
-	metaResp, err := http.Get(ts.URL + "/.well-known/oauth-protected-resource/mcp/" + slug)
+	metaResp, err := http.Get(ts.URL + "/.well-known/oauth-protected-resource/mcp/" + endpointID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -45,7 +45,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - `store`: `SetEndpointEnabled(ctx, workspaceID, bool)`.
 - `PATCH .../endpoint { "enabled": false }`; `runtime.Invalidate` on change.
 - Wire the Settings toggle (currently display-only).
-- **Acceptance:** disabling makes `/mcp/:slug` return 403 (already enforced in
+- **Acceptance:** disabling makes `/mcp/:endpointID` return 403 (already enforced in
   `handleMCP`); toggling round-trips.
 
 ---
@@ -62,7 +62,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 - New `internal/ratelimit` package: token-bucket/fixed-window backed by
   `go-redis`, with an in-memory fallback when Redis is unreachable (so the
   self-hosted single-node case needs no Redis).
-- Middleware: per-workspace limit on `/mcp/:slug`, per-IP limit on
+- Middleware: per-endpoint limit on `/mcp/:endpointID`, per-IP limit on
   `/auth/*`. Config: `MCPLOOM_RATELIMIT_*`.
 - **Acceptance:** exceeding the limit returns 429; unit test with the in-memory
   backend; documented in `docs/`.
@@ -88,7 +88,7 @@ Goal: every delivered feature is complete and resources have a full lifecycle.
 
 ### C1. Per-endpoint MCP authentication (ROADMAP 0.2.x) · **M** · ✅ DONE
 - Issue hashed API keys per `mcp_endpoint`; require `Authorization` (or a query
-  token) on `/mcp/:slug`; manage (create/revoke) in the dashboard. Keep an
+  token) on `/mcp/:endpointID`; manage (create/revoke) in the dashboard. Keep an
   "open" mode for trusted self-hosted setups.
 - **Acceptance:** missing/invalid key → 401; valid key works; keys are stored
   hashed, shown once.
@@ -261,11 +261,11 @@ user-facing APIs well and rounding out self-hosted ops. By tier:
 
 ### Tier 2 — MCP protocol depth & client compatibility
 - **G4 · MCP-native auth (OAuth 2.1 protected-resource). ✅ DONE.** When
-  `MCPLOOM_MCP_OAUTH_ISSUER` is set, `/mcp/:slug` becomes an RFC 9728 protected
+  `MCPLOOM_MCP_OAUTH_ISSUER` is set, `/mcp/:endpointID` becomes an RFC 9728 protected
   resource: `internal/mcpauth` validates Bearer JWTs against the external
   authorization server's JWKS (signature/iss/aud/exp; symmetric+none rejected;
   JWKS cached + rotation-aware), 401s carry a `resource_metadata` challenge, and
-  `/.well-known/oauth-protected-resource/mcp/:slug` advertises the AS. Static
+  `/.well-known/oauth-protected-resource/mcp/:endpointID` advertises the AS. Static
   endpoint keys still work side by side. Covered by the `mcpauth` unit tests +
   `TestMCPProtectedResourceOAuth`. (MCPLoom is a resource server, not itself an
   authorization server — issuing tokens would be a separate, larger effort.)

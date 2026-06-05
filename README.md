@@ -78,7 +78,7 @@ Create an account → create a workspace → add an integration → import a spe
 configure auth → your MCP endpoint is live at:
 
 ```
-http://localhost:8080/mcp/<your-workspace-slug>
+http://localhost:8080/mcp/<workspace-slug-endpoint-id>
 ```
 
 ### Use it from an agent
@@ -90,7 +90,7 @@ Point any MCP client at the streamable-HTTP endpoint. Example (Claude Desktop / 
   "mcpServers": {
     "my-api": {
       "type": "streamable-http",
-      "url": "http://localhost:8080/mcp/acme-inc-ab12"
+      "url": "http://localhost:8080/mcp/acme-inc-ab12-7f5c9a2b4e8d1c0a9b6e3d2f"
     }
   }
 }

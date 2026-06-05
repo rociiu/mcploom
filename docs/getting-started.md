@@ -36,7 +36,7 @@ curl -s http://localhost:8080/healthz  # also pings the database
 Open the dashboard, **register** (the first account is just a normal user — this
 is your self-hosted instance, so there's no signup gate), then **create a
 workspace**. Each workspace gets its own MCP endpoint at
-`/mcp/<workspace-slug>`.
+`/mcp/<workspace-slug-endpoint-id>`.
 
 ## 3. Import the sample API
 
@@ -62,10 +62,10 @@ headers, and latency — the same path an agent gets.
 
 ## 5. Call it over MCP
 
-Your endpoint is live. Find the slug on the dashboard (Settings), then:
+Your endpoint is live. Find the exact URL on the dashboard (Settings), then:
 
 ```bash
-curl -s http://localhost:8080/mcp/<your-slug> \
+curl -s http://localhost:8080/mcp/<workspace-slug-endpoint-id> \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
@@ -84,7 +84,7 @@ Add the endpoint to any MCP client. For Claude Desktop / Claude Code:
   "mcpServers": {
     "petstore": {
       "type": "streamable-http",
-      "url": "http://localhost:8080/mcp/<your-slug>"
+      "url": "http://localhost:8080/mcp/<workspace-slug-endpoint-id>"
     }
   }
 }
