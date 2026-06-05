@@ -217,11 +217,12 @@ export const teamApi = {
 };
 
 const w = (ws: string) => `/api/v1/workspaces/${ws}`;
-const pageQuery = (page?: { limit?: number; offset?: number }) => {
+const pageQuery = (page?: { limit?: number; offset?: number; q?: string }) => {
   if (!page) return "";
   const params = new URLSearchParams();
   if (page.limit !== undefined) params.set("limit", String(page.limit));
   if (page.offset !== undefined) params.set("offset", String(page.offset));
+  if (page.q) params.set("q", page.q);
   const q = params.toString();
   return q ? `?${q}` : "";
 };
@@ -259,7 +260,7 @@ export const integrationApi = {
 };
 
 export const toolApi = {
-  list: (ws: string, page?: { limit?: number; offset?: number }) =>
+  list: (ws: string, page?: { limit?: number; offset?: number; q?: string }) =>
     api.get<{ tools: Tool[] }>(`${w(ws)}/tools${pageQuery(page)}`),
   get: (ws: string, id: string) => api.get<{ tool: Tool }>(`${w(ws)}/tools/${id}`),
   update: (ws: string, id: string, b: Partial<Pick<Tool, "name" | "description" | "enabled" | "tags" | "tool_set" | "response_shape" | "retry">>) =>

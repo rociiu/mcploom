@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -75,11 +76,24 @@ func scanTool(row pgxRowScanner) (domain.Tool, error) {
 }
 
 // ListTools returns a page of tools in a workspace, ordered by name.
-func (s *Store) ListTools(ctx context.Context, workspaceID uuid.UUID, limit, offset int) ([]domain.Tool, error) {
+func (s *Store) ListTools(ctx context.Context, workspaceID uuid.UUID, search string, limit, offset int) ([]domain.Tool, error) {
 	limit, offset = ClampPage(limit, offset)
+	if search = strings.TrimSpace(search); search != "" {
+		return s.queryTools(ctx,
+			`SELECT `+toolColumns+` FROM tools WHERE workspace_id = $1 AND name ILIKE $2 ORDER BY name LIMIT $3 OFFSET $4`,
+			workspaceID, "%"+escapeLike(search)+"%", limit, offset)
+	}
 	return s.queryTools(ctx,
 		`SELECT `+toolColumns+` FROM tools WHERE workspace_id = $1 ORDER BY name LIMIT $2 OFFSET $3`,
 		workspaceID, limit, offset)
+}
+
+// escapeLike escapes characters that are significant in a LIKE/ILIKE pattern so
+// user-supplied search text matches literally. The default backslash escape
+// character applies.
+func escapeLike(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
 }
 
 // ListEnabledTools returns enabled tools in a workspace (used by the runtime).

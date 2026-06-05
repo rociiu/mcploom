@@ -23,6 +23,7 @@ export default function ToolsPage() {
   const toast = useToast();
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [filterIntegration, setFilterIntegration] = useState("");
   const [filterTag, setFilterTag] = useState("");
@@ -33,6 +34,12 @@ export default function ToolsPage() {
     if (integrationID) setFilterIntegration(integrationID);
   }, []);
 
+  // Debounce the search box so each keystroke doesn't trigger a refetch.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const integrations = useQuery({
     queryKey: ["integrations", ws, "tools-filter"],
     queryFn: () => integrationApi.list(ws!, { limit: 500 }),
@@ -40,8 +47,9 @@ export default function ToolsPage() {
   });
 
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ["tools", ws, "pages"],
-    queryFn: ({ pageParam }) => toolApi.list(ws!, { limit: PAGE_SIZE, offset: pageParam }),
+    queryKey: ["tools", ws, "pages", debouncedSearch],
+    queryFn: ({ pageParam }) =>
+      toolApi.list(ws!, { limit: PAGE_SIZE, offset: pageParam, q: debouncedSearch || undefined }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) =>
       last.tools.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
@@ -82,18 +90,18 @@ export default function ToolsPage() {
     return Array.from(seen).sort();
   }, [allTools]);
 
+  // Name search is handled server-side (the `q` query param); the remaining
+  // filters narrow the already-loaded pages on the client.
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return allTools.filter((t) => {
       if (filterMode === "enabled" && !t.enabled) return false;
       if (filterMode === "disabled" && t.enabled) return false;
       if (filterIntegration && t.integration_id !== filterIntegration) return false;
       if (filterTag && !t.tags?.includes(filterTag)) return false;
       if (filterToolSet && t.tool_set !== filterToolSet) return false;
-      if (q && !t.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [allTools, search, filterMode, filterIntegration, filterTag, filterToolSet]);
+  }, [allTools, filterMode, filterIntegration, filterTag, filterToolSet]);
 
   if (!ws) return <p className="text-sm text-[var(--color-muted-fg)]">Select a workspace first.</p>;
 
