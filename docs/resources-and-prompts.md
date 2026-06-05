@@ -57,7 +57,7 @@ curl -s $BASE/mcp/$ENDPOINT_ID -H 'Content-Type: application/json' \
 
 A prompt is a named, reusable message template clients can fetch via
 `prompts/get`. Messages have a `role` (`user` | `assistant` | `system`) and
-text content; templates may contain `{{.variable}}` placeholders rendered at
+text content; templates may contain <code v-pre>{{.variable}}</code> placeholders rendered at
 get-prompt time from the supplied arguments.
 
 ### Create
