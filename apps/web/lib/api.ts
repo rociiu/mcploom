@@ -41,7 +41,14 @@ async function request<T>(
 
   const res = await fetch(`${API_URL}${path}`, { method, headers, body: payload });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: unknown = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { error: text };
+    }
+  }
   if (!res.ok) {
     // A 401 on a request we authenticated means the session expired: clear it
     // and bounce to login (preserving the return path). 401s without a token —
@@ -49,7 +56,11 @@ async function request<T>(
     if (res.status === 401 && token) {
       handleSessionExpired();
     }
-    throw new ApiError(res.status, data?.error ?? res.statusText);
+    const message =
+      typeof data === "object" && data !== null && "error" in data && typeof data.error === "string"
+        ? data.error
+        : res.statusText;
+    throw new ApiError(res.status, message);
   }
   return data as T;
 }

@@ -8,6 +8,7 @@ import { ArrowLeft, Trash2, RefreshCw, Link2, Unlink } from "lucide-react";
 import { integrationApi, type SpecDiff } from "@/lib/api";
 import { authTypes, authPlaceholder } from "@/lib/integration-auth";
 import { useSession } from "@/lib/session";
+import { isAbsoluteHttpUrl, parseJsonObject } from "@/lib/validation";
 import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Spinner } from "@/components/ui";
 
@@ -77,7 +78,15 @@ function DetailsCard({ ws, id, initialName, initialBaseURL, onSaved }: {
   const [baseURL, setBaseURL] = useState(initialBaseURL);
 
   const save = useMutation({
-    mutationFn: () => integrationApi.update(ws, id, { name: name.trim(), base_url: baseURL.trim() }),
+    mutationFn: () => {
+      const trimmedName = name.trim();
+      const trimmedBaseURL = baseURL.trim();
+      if (!trimmedName) throw new Error("Integration name is required");
+      if (trimmedBaseURL && !isAbsoluteHttpUrl(trimmedBaseURL)) {
+        throw new Error("Base URL must be an absolute http(s) URL");
+      }
+      return integrationApi.update(ws, id, { name: trimmedName, base_url: trimmedBaseURL });
+    },
     onSuccess: () => { toast.success("Details saved"); onSaved(); },
     onError: (e) => toast.error(errMessage(e, "Could not save details")),
   });
@@ -124,8 +133,7 @@ function AuthCard({ ws, id, currentType, onSaved }: {
     mutationFn: () => {
       let parsed: unknown = {};
       if (type !== "none") {
-        try { parsed = JSON.parse(config); }
-        catch { throw new Error("Auth config is not valid JSON"); }
+        parsed = parseJsonObject(config, "Auth config");
       }
       return integrationApi.configureAuth(ws, id, { type, config: parsed });
     },
@@ -227,7 +235,12 @@ function SpecCard({ ws, id, sourceType, specURL, syncedAt, onChanged }: {
   });
 
   const doImport = useMutation({
-    mutationFn: () => integrationApi.import(ws, id, mode === "paste" ? { spec } : { url }),
+    mutationFn: () => {
+      if (mode === "url" && !isAbsoluteHttpUrl(url)) {
+        throw new Error("Spec URL must be an absolute http(s) URL");
+      }
+      return integrationApi.import(ws, id, mode === "paste" ? { spec: spec.trim() } : { url: url.trim() });
+    },
     onSuccess: (r) => {
       toast.success(`Imported — ${r.tools_generated} tools generated`);
       setReimport(false); setSpec(""); setURL("");

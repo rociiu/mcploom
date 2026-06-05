@@ -7,6 +7,7 @@ import { integrationApi, toolApi, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useToast, errMessage } from "@/components/toast";
 import { Badge, Button, Card, CardContent, Input, Spinner } from "@/components/ui";
+import { parseJsonObject } from "@/lib/validation";
 
 const methodTone: Record<string, "success" | "primary" | "danger" | "neutral"> = {
   GET: "success", POST: "primary", PUT: "primary", PATCH: "primary", DELETE: "danger",
@@ -322,11 +323,11 @@ function ToolRow({
                   />
                   <Button size="sm" variant="outline" className="mt-1" onClick={() => {
                     try {
-                      const parsed = respShapeJson.trim() ? JSON.parse(respShapeJson) : undefined;
-                      onUpdate({ response_shape: parsed ?? undefined });
+                      const parsed = respShapeJson.trim() ? parseJsonObject(respShapeJson, "Response shape") : undefined;
+                      onUpdate({ response_shape: parsed as Tool["response_shape"] });
                       toast.success("Response shape saved");
-                    } catch {
-                      toast.error("Invalid JSON");
+                    } catch (e) {
+                      toast.error(errMessage(e, "Invalid response shape"));
                     }
                   }}>Save response shape</Button>
                 </div>
@@ -341,11 +342,11 @@ function ToolRow({
                   />
                   <Button size="sm" variant="outline" className="mt-1" onClick={() => {
                     try {
-                      const parsed = retryJson.trim() ? JSON.parse(retryJson) : undefined;
-                      onUpdate({ retry: parsed ?? undefined });
+                      const parsed = retryJson.trim() ? parseJsonObject(retryJson, "Retry config") : undefined;
+                      onUpdate({ retry: parsed as Tool["retry"] });
                       toast.success("Retry config saved");
-                    } catch {
-                      toast.error("Invalid JSON");
+                    } catch (e) {
+                      toast.error(errMessage(e, "Invalid retry config"));
                     }
                   }}>Save retry config</Button>
                 </div>

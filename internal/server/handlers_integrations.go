@@ -74,9 +74,14 @@ func (s *Server) handleUpdateIntegration(c *gin.Context) {
 		badRequest(c, "integration name is required")
 		return
 	}
+	baseURL, msg, ok := validateOptionalHTTPURL(req.BaseURL, "base_url")
+	if !ok {
+		badRequest(c, msg)
+		return
+	}
 	wsID := currentWorkspace(c)
 	in, err := s.store.UpdateIntegration(c.Request.Context(), wsID, integrationID,
-		strings.TrimSpace(req.Name), strings.TrimSpace(req.BaseURL))
+		strings.TrimSpace(req.Name), baseURL)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			notFound(c, "integration not found")
@@ -134,8 +139,17 @@ func (s *Server) handleCreateIntegration(c *gin.Context) {
 		badRequest(c, "unsupported source_type: "+string(sourceType))
 		return
 	}
+	baseURL, msg, ok := validateOptionalHTTPURL(req.BaseURL, "base_url")
+	if !ok {
+		badRequest(c, msg)
+		return
+	}
+	if sourceType == domain.SourceGraphQL && baseURL == "" {
+		badRequest(c, "base_url is required for graphql integrations")
+		return
+	}
 
-	in, err := s.store.CreateIntegration(c.Request.Context(), currentWorkspace(c), strings.TrimSpace(req.Name), sourceType, strings.TrimSpace(req.BaseURL), nil)
+	in, err := s.store.CreateIntegration(c.Request.Context(), currentWorkspace(c), strings.TrimSpace(req.Name), sourceType, baseURL, nil)
 	if err != nil {
 		serverError(c, err)
 		return
@@ -168,7 +182,11 @@ func (s *Server) handleImportSpec(c *gin.Context) {
 	}
 
 	var req importSpecRequest
-	_ = c.ShouldBindJSON(&req)
+	if !strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/form-data") {
+		if !bindOptionalJSON(c, &req) {
+			return
+		}
+	}
 
 	raw, err := s.loadSpecBytes(c, req)
 	if err != nil {
@@ -223,6 +241,9 @@ func (s *Server) loadSpecBytes(c *gin.Context, req importSpecRequest) ([]byte, e
 		return []byte(req.Spec), nil
 	}
 	if u := strings.TrimSpace(req.URL); u != "" {
+		if !validHTTPURL(u) {
+			return nil, errors.New("spec url must be an absolute http(s) URL")
+		}
 		return s.fetchSpec(c, u)
 	}
 	if fh, err := c.FormFile("file"); err == nil {
@@ -240,8 +261,8 @@ func (s *Server) loadSpecBytes(c *gin.Context, req importSpecRequest) ([]byte, e
 // import client, which is SSRF-guarded (blocks private/loopback/link-local/
 // metadata ranges) when MCPLOOM_SSRF_PROTECT_IMPORT is enabled (the default).
 func (s *Server) fetchSpec(c *gin.Context, url string) ([]byte, error) {
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return nil, errors.New("spec url must be http(s)")
+	if !validHTTPURL(url) {
+		return nil, errors.New("spec url must be an absolute http(s) URL")
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
 	defer cancel()
@@ -334,7 +355,9 @@ func (s *Server) handleDiffSpec(c *gin.Context) {
 		return
 	}
 	var req resyncSpecRequest
-	_ = c.ShouldBindJSON(&req)
+	if !bindOptionalJSON(c, &req) {
+		return
+	}
 
 	spec, _, sourceURL, err := s.specForLifecycle(c, integration, req)
 	if err != nil {
@@ -368,7 +391,9 @@ func (s *Server) handleResyncSpec(c *gin.Context) {
 		return
 	}
 	var req resyncSpecRequest
-	_ = c.ShouldBindJSON(&req)
+	if !bindOptionalJSON(c, &req) {
+		return
+	}
 
 	spec, raw, sourceURL, err := s.specForLifecycle(c, integration, req)
 	if err != nil {

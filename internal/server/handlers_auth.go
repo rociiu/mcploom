@@ -26,9 +26,15 @@ func (s *Server) handleRegister(c *gin.Context) {
 		badRequest(c, "invalid request body")
 		return
 	}
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
-	if !strings.Contains(req.Email, "@") {
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		badRequest(c, "a valid email is required")
+		return
+	}
+	req.Email = email
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		badRequest(c, "name is required")
 		return
 	}
 	if len(req.Password) < 8 {
@@ -67,7 +73,12 @@ func (s *Server) handleLogin(c *gin.Context) {
 		badRequest(c, "invalid request body")
 		return
 	}
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	email, ok := normalizeEmail(req.Email)
+	if !ok || req.Password == "" {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid email or password"})
+		return
+	}
+	req.Email = email
 
 	user, err := s.store.GetUserByEmail(c.Request.Context(), req.Email)
 	if err != nil || !checkPassword(user.PasswordHash, req.Password) {

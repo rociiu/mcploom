@@ -55,7 +55,11 @@ func (s *Server) handleUpdateMemberRole(c *gin.Context) {
 		return
 	}
 	var req updateMemberRequest
-	role, ok := func() (domain.Role, bool) { _ = c.ShouldBindJSON(&req); return assignableRole(req.Role) }()
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid request body")
+		return
+	}
+	role, ok := assignableRole(req.Role)
 	if !ok {
 		badRequest(c, "role must be one of owner, admin, member")
 		return
@@ -146,10 +150,16 @@ func (s *Server) handleCreateInvitation(c *gin.Context) {
 		return
 	}
 	var req inviteRequest
-	if err := c.ShouldBindJSON(&req); err != nil || !strings.Contains(req.Email, "@") {
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid request body")
+		return
+	}
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		badRequest(c, "a valid email is required")
 		return
 	}
+	req.Email = email
 	role, ok := assignableRole(req.Role)
 	if !ok {
 		role = domain.RoleMember

@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { integrationApi, type Integration } from "@/lib/api";
 import { authTypes, authPlaceholder } from "@/lib/integration-auth";
 import { useSession } from "@/lib/session";
+import { isAbsoluteHttpUrl, parseJsonObject } from "@/lib/validation";
 import {
   Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Spinner,
 } from "@/components/ui";
@@ -41,7 +42,16 @@ export default function NewIntegrationWizard() {
   async function createIntegration() {
     setBusy(true); setError(null);
     try {
-      const { integration } = await integrationApi.create(ws!, { name, base_url: baseURL, source_type: sourceType });
+      const trimmedName = name.trim();
+      const trimmedBaseURL = baseURL.trim();
+      if (!trimmedName) throw new Error("Integration name is required");
+      if (trimmedBaseURL && !isAbsoluteHttpUrl(trimmedBaseURL)) {
+        throw new Error("Base URL must be an absolute http(s) URL");
+      }
+      if (isGraphQL && !trimmedBaseURL) {
+        throw new Error("Base URL is required for GraphQL integrations");
+      }
+      const { integration } = await integrationApi.create(ws!, { name: trimmedName, base_url: trimmedBaseURL, source_type: sourceType });
       setIntegration(integration);
       setStep(1);
     } catch (e) { setError(msg(e)); } finally { setBusy(false); }
@@ -51,7 +61,10 @@ export default function NewIntegrationWizard() {
     if (!integration) return;
     setBusy(true); setError(null);
     try {
-      const body = specMode === "paste" ? { spec } : { url: specURL };
+      if (specMode === "url" && !isAbsoluteHttpUrl(specURL)) {
+        throw new Error("Spec URL must be an absolute http(s) URL");
+      }
+      const body = specMode === "paste" ? { spec: spec.trim() } : { url: specURL.trim() };
       const res = await integrationApi.import(ws!, integration.id, body);
       setImportResult(res);
       setStep(2);
@@ -64,8 +77,7 @@ export default function NewIntegrationWizard() {
     try {
       let config: unknown = {};
       if (authType !== "none") {
-        try { config = JSON.parse(authConfig); }
-        catch { throw new Error("Auth config is not valid JSON"); }
+        config = parseJsonObject(authConfig, "Auth config");
       }
       await integrationApi.configureAuth(ws!, integration.id, { type: authType, config });
       setStep(3);

@@ -3,6 +3,8 @@ package server
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -39,7 +41,17 @@ func (s *Server) handleOAuthAuthorize(c *gin.Context) {
 		return
 	}
 	var req oauthAuthorizeRequest
-	_ = c.ShouldBindJSON(&req)
+	if !bindOptionalJSON(c, &req) {
+		return
+	}
+	req.RedirectTo = strings.TrimSpace(req.RedirectTo)
+	if req.RedirectTo != "" {
+		u, err := url.Parse(req.RedirectTo)
+		if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") {
+			badRequest(c, "redirect_to must be an absolute http(s) URL")
+			return
+		}
+	}
 
 	wsID := currentWorkspace(c)
 	authURL, err := s.store.OAuthAuthorizationURL(c.Request.Context(), wsID, integrationID, currentUser(c), req.RedirectTo)

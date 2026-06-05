@@ -10,6 +10,15 @@ function mockFetch(status: number, body: unknown) {
   } as Response);
 }
 
+function mockTextFetch(status: number, body: string) {
+  return vi.fn().mockResolvedValue({
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: "Server Error",
+    text: async () => body,
+  } as Response);
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   setToken(null);
@@ -30,6 +39,14 @@ describe("api client", () => {
       message: "invalid email or password",
     });
     await expect(authApi.login({ email: "a@b.c", password: "x" })).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("handles non-JSON error responses", async () => {
+    vi.stubGlobal("fetch", mockTextFetch(502, "bad gateway"));
+    await expect(authApi.login({ email: "a@b.c", password: "x" })).rejects.toMatchObject({
+      status: 502,
+      message: "bad gateway",
+    });
   });
 
   it("attaches the bearer token when set", async () => {

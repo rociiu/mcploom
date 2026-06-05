@@ -93,12 +93,22 @@ func (s *Server) handleCheckAlerts(c *gin.Context) {
 		MinRequests:        10,
 		WindowSeconds:      300,
 	}
-	_ = c.ShouldBindJSON(&req)
+	if !bindOptionalJSON(c, &req) {
+		return
+	}
 	if req.WindowSeconds <= 0 {
 		req.WindowSeconds = 300
+	} else if req.WindowSeconds > 86400 {
+		req.WindowSeconds = 86400
 	}
 	if req.MinRequests <= 0 {
 		req.MinRequests = 10
+	} else if req.MinRequests > 100000 {
+		req.MinRequests = 100000
+	}
+	if req.ErrorRateThreshold < 0 || req.ErrorRateThreshold > 1 {
+		badRequest(c, "error_rate_threshold must be between 0 and 1")
+		return
 	}
 	alerts, err := s.store.CheckErrorSpike(c.Request.Context(), currentWorkspace(c),
 		time.Duration(req.WindowSeconds)*time.Second, req.MinRequests, req.ErrorRateThreshold)

@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -84,6 +85,40 @@ func (s *Server) handleUpdateTool(c *gin.Context) {
 		badRequest(c, "invalid request body")
 		return
 	}
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			badRequest(c, "tool name cannot be blank")
+			return
+		}
+		req.Name = &name
+	}
+	if req.ToolSet != nil {
+		toolSet := strings.TrimSpace(*req.ToolSet)
+		req.ToolSet = &toolSet
+	}
+	if req.Tags != nil {
+		tags := make([]string, 0, len(*req.Tags))
+		seen := map[string]struct{}{}
+		for _, tag := range *req.Tags {
+			tag = strings.TrimSpace(tag)
+			if tag == "" {
+				continue
+			}
+			if _, ok := seen[tag]; ok {
+				continue
+			}
+			seen[tag] = struct{}{}
+			tags = append(tags, tag)
+		}
+		req.Tags = &tags
+	}
+	if req.Retry != nil {
+		if req.Retry.MaxAttempts < 0 || req.Retry.InitialDelayMs < 0 {
+			badRequest(c, "retry values cannot be negative")
+			return
+		}
+	}
 
 	tool, err := s.store.UpdateTool(c.Request.Context(), currentWorkspace(c), toolID, store.ToolUpdate{
 		Name:          req.Name,
@@ -123,7 +158,12 @@ func (s *Server) handleRunTool(c *gin.Context) {
 		return
 	}
 	var req runToolRequest
-	_ = c.ShouldBindJSON(&req)
+	if !bindOptionalJSON(c, &req) {
+		return
+	}
+	if req.Arguments == nil {
+		req.Arguments = map[string]any{}
+	}
 
 	wsID := currentWorkspace(c)
 	tool, err := s.store.GetTool(c.Request.Context(), wsID, toolID)

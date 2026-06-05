@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -29,7 +30,14 @@ func (s *Server) handleListResources(c *gin.Context) {
 
 func (s *Server) handleCreateResource(c *gin.Context) {
 	var req createResourceRequest
-	if err := c.ShouldBindJSON(&req); err != nil || req.Name == "" || req.URI == "" {
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid request body")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.URI = strings.TrimSpace(req.URI)
+	req.MIMEType = strings.TrimSpace(req.MIMEType)
+	if req.Name == "" || req.URI == "" {
 		badRequest(c, "name and uri are required")
 		return
 	}
@@ -91,8 +99,18 @@ func (s *Server) handleListPrompts(c *gin.Context) {
 
 func (s *Server) handleCreatePrompt(c *gin.Context) {
 	var req createPromptRequest
-	if err := c.ShouldBindJSON(&req); err != nil || req.Name == "" {
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, "invalid request body")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Description = strings.TrimSpace(req.Description)
+	if req.Name == "" {
 		badRequest(c, "name is required")
+		return
+	}
+	if len(req.ArgsSchema) > 0 && !json.Valid(req.ArgsSchema) {
+		badRequest(c, "args_schema must be valid JSON")
 		return
 	}
 	wsID := currentWorkspace(c)

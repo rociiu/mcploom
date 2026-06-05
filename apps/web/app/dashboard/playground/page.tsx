@@ -7,6 +7,7 @@ import { useSession } from "@/lib/session";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Spinner } from "@/components/ui";
 import { SchemaForm, hasObjectProperties } from "@/components/schema-form";
 import { cn } from "@/lib/utils";
+import { parseJsonObject } from "@/lib/validation";
 
 const PLAYGROUND_PAGE_SIZE = 100;
 
@@ -51,9 +52,7 @@ export default function PlaygroundPage() {
     try {
       let parsed: Record<string, unknown> = {};
       if (mode === "json") {
-        if (args.trim()) {
-          try { parsed = JSON.parse(args); } catch { throw new Error("Arguments are not valid JSON"); }
-        }
+        parsed = parseJsonObject(args, "Arguments");
       } else {
         parsed = formArgs;
       }

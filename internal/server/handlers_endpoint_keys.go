@@ -35,7 +35,9 @@ func (s *Server) handleCreateEndpointKey(c *gin.Context) {
 		return
 	}
 	var req createEndpointKeyRequest
-	_ = c.ShouldBindJSON(&req)
+	if !bindOptionalJSON(c, &req) {
+		return
+	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = "default"
