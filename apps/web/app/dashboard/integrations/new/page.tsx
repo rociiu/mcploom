@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { integrationApi, type Integration } from "@/lib/api";
+import { authTypes, authPlaceholder } from "@/lib/integration-auth";
 import { useSession } from "@/lib/session";
 import {
   Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Spinner,
@@ -11,16 +12,6 @@ import {
 import { cn } from "@/lib/utils";
 
 const steps = ["Create", "Import spec", "Configure auth", "Publish"];
-
-const authTypes = [
-  { value: "none", label: "None" },
-  { value: "api_key", label: "API key" },
-  { value: "bearer", label: "Bearer token" },
-  { value: "basic", label: "Basic auth" },
-  { value: "oauth2_client_credentials", label: "OAuth2 client credentials" },
-  { value: "oauth2_authorization_code", label: "OAuth2 authorization code (per-user)" },
-  { value: "custom_header", label: "Custom headers" },
-];
 
 export default function NewIntegrationWizard() {
   const { activeWorkspace } = useSession();
@@ -240,18 +231,6 @@ export default function NewIntegrationWizard() {
       )}
     </div>
   );
-}
-
-function authPlaceholder(type: string): string {
-  switch (type) {
-    case "api_key": return '{ "key": "X-API-Key", "value": "…", "in": "header" }';
-    case "bearer": return '{ "token": "…" }';
-    case "basic": return '{ "username": "…", "password": "…" }';
-    case "oauth2_client_credentials": return '{ "token_url": "…", "client_id": "…", "client_secret": "…", "scopes": [] }';
-    case "oauth2_authorization_code": return '{ "auth_url": "…", "token_url": "…", "client_id": "…", "client_secret": "…", "redirect_uri": "https://YOUR_HOST/oauth/callback", "scopes": [], "pkce": true }';
-    case "custom_header": return '{ "headers": { "X-Org": "acme" } }';
-    default: return "{}";
-  }
 }
 
 function msg(e: unknown) { return e instanceof Error ? e.message : "Something went wrong"; }

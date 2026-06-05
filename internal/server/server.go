@@ -204,6 +204,8 @@ func (s *Server) routes() {
 
 		ws.GET("/integrations", s.handleListIntegrations)
 		ws.POST("/integrations", s.handleCreateIntegration)
+		ws.GET("/integrations/:integrationID", s.handleGetIntegration)
+		ws.PATCH("/integrations/:integrationID", s.handleUpdateIntegration)
 		ws.POST("/integrations/:integrationID/import", s.handleImportSpec)
 		// Spec lifecycle: preview drift, then re-sync (preserving tool curation).
 		ws.POST("/integrations/:integrationID/spec/diff", s.handleDiffSpec)

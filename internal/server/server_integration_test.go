@@ -1155,3 +1155,53 @@ func TestAnalyticsFilterByIntegration(t *testing.T) {
 		t.Fatalf("Alpha timeseries requests = %v, want 1", reqs)
 	}
 }
+
+// TestGetAndUpdateIntegration covers the integration edit endpoints.
+func TestGetAndUpdateIntegration(t *testing.T) {
+	ts, cleanup := setupServer(t)
+	defer cleanup()
+
+	c := &apiClient{t: t, base: ts.URL}
+	c.token = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "e@acme.test", "name": "E", "password": "supersecret",
+	})["token"].(string)
+	wsID := c.do("POST", "/api/v1/workspaces", map[string]any{"name": "Acme"})["workspace"].(map[string]any)["id"].(string)
+	intID := c.do("POST", fmt.Sprintf("/api/v1/workspaces/%s/integrations", wsID),
+		map[string]any{"name": "Old Name", "base_url": "https://old.test"})["integration"].(map[string]any)["id"].(string)
+
+	// GET single returns the integration + auth_type.
+	got := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s", wsID, intID))
+	if got["auth_type"].(string) != "none" {
+		t.Fatalf("auth_type = %v, want none", got["auth_type"])
+	}
+	if got["integration"].(map[string]any)["name"].(string) != "Old Name" {
+		t.Fatalf("name = %v", got["integration"].(map[string]any)["name"])
+	}
+
+	// PATCH name + base_url.
+	upd := c.do("PATCH", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s", wsID, intID),
+		map[string]any{"name": "New Name", "base_url": "https://new.test"})["integration"].(map[string]any)
+	if upd["name"].(string) != "New Name" || upd["base_url"].(string) != "https://new.test" {
+		t.Fatalf("update returned %v", upd)
+	}
+
+	// Persisted.
+	again := c.do("GET", fmt.Sprintf("/api/v1/workspaces/%s/integrations/%s", wsID, intID))["integration"].(map[string]any)
+	if again["name"].(string) != "New Name" || again["base_url"].(string) != "https://new.test" {
+		t.Fatalf("not persisted: %v", again)
+	}
+
+	// Cross-tenant access returns 404 (not 403).
+	other := &apiClient{t: t, base: ts.URL}
+	other.token = other.do("POST", "/api/v1/auth/register", map[string]any{
+		"email": "x@evil.test", "name": "X", "password": "supersecret",
+	})["token"].(string)
+	otherWS := other.do("POST", "/api/v1/workspaces", map[string]any{"name": "Evil"})["workspace"].(map[string]any)["id"].(string)
+	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/api/v1/workspaces/%s/integrations/%s", ts.URL, otherWS, intID), nil)
+	req.Header.Set("Authorization", "Bearer "+other.token)
+	resp, _ := http.DefaultClient.Do(req)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("cross-tenant GET = %d, want 404", resp.StatusCode)
+	}
+	resp.Body.Close()
+}

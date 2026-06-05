@@ -30,6 +30,10 @@ semantic versioning once it reaches 1.0.
 - Docker-first local development; CI (gofmt/vet/test + frontend typecheck/test/build).
 
 ### Changed
+- Added an **integration edit page** (`/dashboard/integrations/[id]`): edit name
+  and base URL, reconfigure auth (incl. OAuth connect/disconnect), re-sync or
+  re-import the spec, and delete — backed by new `GET`/`PATCH` integration
+  endpoints. The list now links to it via an edit action.
 - Reworked the **integrations list** into searchable, expandable cards: each
   shows its source type, base URL, tool count (total/enabled), and last-synced
   time, and expands to list its tools inline — instead of a single flat row.

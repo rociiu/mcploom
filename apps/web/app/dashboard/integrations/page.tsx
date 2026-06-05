@@ -4,7 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Plug, RefreshCw, Trash2, ChevronRight, Search, Wrench, ArrowUpRight, Clock, Globe,
+  Plug, RefreshCw, Trash2, ChevronRight, Search, Wrench, ArrowUpRight, Clock, Globe, Pencil,
 } from "lucide-react";
 import { integrationApi, toolApi, type SpecDiff, type Integration, type Tool } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -222,6 +222,14 @@ function IntegrationRow({
           </span>
         </button>
         <span className="flex shrink-0 items-center gap-1">
+          <Link
+            href={`/dashboard/integrations/${i.id}`}
+            aria-label={`Edit ${i.name}`}
+            title="Edit integration"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius)] hover:bg-[var(--color-muted)]"
+          >
+            <Pencil className="h-4 w-4" />
+          </Link>
           {i.spec_url && (
             <Button
               variant="ghost" size="icon"

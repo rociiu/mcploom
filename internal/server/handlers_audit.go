@@ -17,6 +17,7 @@ import (
 const (
 	auditWorkspaceCreated   = "workspace.created"
 	auditIntegrationCreated = "integration.created"
+	auditIntegrationUpdated = "integration.updated"
 	auditIntegrationDeleted = "integration.deleted"
 	auditSpecImported       = "integration.spec_imported"
 	auditSpecResynced       = "integration.spec_resynced"

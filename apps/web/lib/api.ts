@@ -220,6 +220,10 @@ export const integrationApi = {
     api.get<{ integrations: Integration[] }>(`${w(ws)}/integrations${pageQuery(page)}`),
   create: (ws: string, b: { name: string; base_url?: string; source_type?: string }) =>
     api.post<{ integration: Integration }>(`${w(ws)}/integrations`, b),
+  get: (ws: string, id: string) =>
+    api.get<{ integration: Integration; auth_type: string }>(`${w(ws)}/integrations/${id}`),
+  update: (ws: string, id: string, b: { name: string; base_url?: string }) =>
+    api.patch<{ integration: Integration }>(`${w(ws)}/integrations/${id}`, b),
   import: (ws: string, id: string, b: { spec?: string; url?: string }) =>
     api.post<{ title: string; base_url: string; tools_generated: number; tool_names: string[] }>(
       `${w(ws)}/integrations/${id}/import`, b),

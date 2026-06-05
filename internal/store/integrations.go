@@ -91,6 +91,25 @@ func (s *Store) SaveSpec(ctx context.Context, workspaceID, integrationID uuid.UU
 	return nil
 }
 
+// UpdateIntegration edits an integration's editable fields (name + base URL),
+// scoped to its workspace. Returns ErrNotFound if no matching integration exists.
+func (s *Store) UpdateIntegration(ctx context.Context, workspaceID, integrationID uuid.UUID, name, baseURL string) (domain.Integration, error) {
+	var in domain.Integration
+	err := s.pool.QueryRow(ctx,
+		`UPDATE integrations SET name = $1, base_url = $2
+		 WHERE id = $3 AND workspace_id = $4
+		 RETURNING id, workspace_id, name, source_type, base_url, spec_url, spec_synced_at, created_at`,
+		name, baseURL, integrationID, workspaceID).
+		Scan(&in.ID, &in.WorkspaceID, &in.Name, &in.SourceType, &in.BaseURL, &in.SpecURL, &in.SpecSyncedAt, &in.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Integration{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.Integration{}, fmt.Errorf("store: update integration: %w", err)
+	}
+	return in, nil
+}
+
 // UpdateBaseURL sets the integration base URL (e.g. after spec import).
 func (s *Store) UpdateBaseURL(ctx context.Context, workspaceID, integrationID uuid.UUID, baseURL string) error {
 	tag, err := s.pool.Exec(ctx,

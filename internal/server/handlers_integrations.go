@@ -34,6 +34,62 @@ func (s *Server) handleListIntegrations(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"integrations": items})
 }
 
+// handleGetIntegration returns a single integration plus its configured auth
+// type (the type is safe to expose; the auth config/secrets are not).
+func (s *Server) handleGetIntegration(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	wsID := currentWorkspace(c)
+	in, err := s.store.GetIntegration(c.Request.Context(), wsID, integrationID)
+	if err != nil {
+		notFound(c, "integration not found")
+		return
+	}
+	authType, err := s.store.AuthType(c.Request.Context(), wsID, integrationID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"integration": in, "auth_type": authType})
+}
+
+type updateIntegrationRequest struct {
+	Name    string `json:"name"`
+	BaseURL string `json:"base_url"`
+}
+
+// handleUpdateIntegration edits an integration's name and base URL.
+func (s *Server) handleUpdateIntegration(c *gin.Context) {
+	integrationID, err := uuid.Parse(c.Param("integrationID"))
+	if err != nil {
+		badRequest(c, "invalid integration id")
+		return
+	}
+	var req updateIntegrationRequest
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+		badRequest(c, "integration name is required")
+		return
+	}
+	wsID := currentWorkspace(c)
+	in, err := s.store.UpdateIntegration(c.Request.Context(), wsID, integrationID,
+		strings.TrimSpace(req.Name), strings.TrimSpace(req.BaseURL))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(c, "integration not found")
+			return
+		}
+		serverError(c, err)
+		return
+	}
+	// base_url feeds upstream execution; refresh the live runtime.
+	s.runtime.Invalidate(wsID)
+	s.auditCtx(c, auditIntegrationUpdated, in.Name, gin.H{"integration_id": in.ID})
+	c.JSON(http.StatusOK, gin.H{"integration": in})
+}
+
 // handleDeleteIntegration removes an integration and (by cascade) its tools and
 // auth profile, then refreshes the live MCP server.
 func (s *Server) handleDeleteIntegration(c *gin.Context) {
