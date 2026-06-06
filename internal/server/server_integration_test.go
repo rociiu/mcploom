@@ -157,8 +157,11 @@ func TestEndToEndFlow(t *testing.T) {
 		t.Fatalf("endpoint public_id = %q, workspace slug = %q", publicID, slug)
 	}
 	endpointID := endpointPathID(slug, publicID)
-	if got := endpoint["url"].(string); got != ts.URL+"/mcp/"+endpointID {
-		t.Fatalf("endpoint url = %q, want %q", got, ts.URL+"/mcp/"+endpointID)
+	// The endpoint URL is rendered from the configured PublicBaseURL (the
+	// externally-visible host), not the ephemeral httptest server host.
+	wantURL := "http://mcploom.test/mcp/" + endpointID
+	if got := endpoint["url"].(string); got != wantURL {
+		t.Fatalf("endpoint url = %q, want %q", got, wantURL)
 	}
 
 	// 3. Create an integration pointing at the fake upstream.

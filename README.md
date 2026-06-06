@@ -50,6 +50,11 @@ workspace, so there is no per-customer MCP server to deploy.
   per-key usage; full audit trail.
 - **Multi-tenant security** — every query is workspace-scoped; cross-tenant access is blocked.
 
+## Screenshots
+
+![Overview](docs/overview.png)
+![Tools](docs/tools.png)
+
 ## Quickstart
 
 Requirements: Docker (and Docker Compose).
